@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState, useTransition } from "react";
+import { Fragment, useMemo, useState, useTransition } from "react";
 
-import { ChevronDown, ChevronRight, FileCheck2, HandCoins, Loader2, Plus, Users } from "lucide-react";
+import { ChevronDown, ChevronRight, FileCheck2, HandCoins, Loader2, Pencil, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
 
 import { ExportToolbar } from "@/components/shared/export-toolbar";
@@ -17,8 +17,15 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { buildStatement } from "@/lib/accounting/counterparty-ledger";
 
 import { createCounterpartyAction, createCounterpartySettlementAction, createReconciliationAction } from "./actions";
+import { AgingCard } from "./aging-card";
+import { CounterpartyEditDialog } from "./counterparty-edit-dialog";
+
+function fmtShortDate(d: Date) {
+  return new Intl.DateTimeFormat("tr-TR", { dateStyle: "short" }).format(d);
+}
 
 export interface CounterpartyRow {
   id: string;
@@ -26,26 +33,43 @@ export interface CounterpartyRow {
   name: string;
   type: "CUSTOMER" | "SUPPLIER" | "BOTH";
   currency: string;
-  email: string | null;
-  phone: string | null;
+  taxOffice: string;
+  taxNumber: string;
+  email: string;
+  phone: string;
+  address: string;
+  isActive: boolean;
   balance: number;
 }
 
+/** Ekstre kaydı; tutarlar carinin dövizinde. */
 export interface StatementEntry {
   id: string;
   counterpartyId: string;
-  date: string;
+  dateIso: string;
+  order: number;
   documentNo: string;
   description: string;
   debit: number;
   credit: number;
-  currency: string;
   items?: Array<{
     productName: string;
     quantity: number;
+    unit: string;
     unitPrice: number;
     lineTotal: number;
+    currency: string;
   }>;
+}
+
+export interface AgingView {
+  notDue: number;
+  days1to30: number;
+  days31to60: number;
+  days61to90: number;
+  over90: number;
+  overdue: number;
+  total: number;
 }
 
 export interface ReconciliationRow {
@@ -60,12 +84,19 @@ export interface ReconciliationRow {
 }
 
 interface CrmWorkspaceProps {
-  dbReady: boolean;
   counterparties: CounterpartyRow[];
-  cashRegisters: Array<{ id: string; name: string }>;
-  bankAccounts: Array<{ id: string; bankName: string }>;
-  openInvoices: Array<{ id: string; invoiceNumber: string; counterpartyId: string; remaining: number }>;
+  cashRegisters: Array<{ id: string; name: string; currency: string }>;
+  bankAccounts: Array<{ id: string; bankName: string; currency: string }>;
+  openInvoices: Array<{
+    id: string;
+    invoiceNumber: string;
+    counterpartyId: string;
+    type: "SALES" | "PURCHASE" | "SALES_RETURN" | "PURCHASE_RETURN";
+    currency: string;
+    remaining: number;
+  }>;
   statements: StatementEntry[];
+  aging: Record<string, AgingView>;
   reconciliations: ReconciliationRow[];
 }
 
@@ -82,12 +113,12 @@ const RECON_META: Record<ReconciliationRow["status"], { label: string; tone: Sta
 };
 
 export function CrmWorkspace({
-  dbReady,
   counterparties,
   cashRegisters,
   bankAccounts,
   openInvoices,
   statements,
+  aging,
   reconciliations,
 }: CrmWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
@@ -99,7 +130,9 @@ export function CrmWorkspace({
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
 
-  const [settleCpId, setSettleCpId] = useState(counterparties[0]?.id ?? "");
+  const activeCounterparties = useMemo(() => counterparties.filter((c) => c.isActive), [counterparties]);
+  const [editing, setEditing] = useState<CounterpartyRow | null>(null);
+  const [settleCpId, setSettleCpId] = useState(activeCounterparties[0]?.id ?? "");
   const [settleDir, setSettleDir] = useState<"COLLECTION" | "PAYMENT">("COLLECTION");
   const [settleMethod, setSettleMethod] = useState<"CASH" | "EFT_WIRE" | "CREDIT_CARD">("CASH");
   const [settleAmount, setSettleAmount] = useState("");
@@ -118,31 +151,35 @@ export function CrmWorkspace({
   const [reconDoc, setReconDoc] = useState("");
   const [reconStatus, setReconStatus] = useState<"PENDING" | "MATCHED" | "DISPUTED">("MATCHED");
 
+  const statementCp = counterparties.find((c) => c.id === selectedStatementCp);
   const filteredStatements = useMemo(() => {
     const list = statements.filter((s) => s.counterpartyId === selectedStatementCp);
-    let running = 0;
-    return list.map((row) => {
-      running += row.debit - row.credit;
-      return { ...row, runningBalance: running };
-    });
+    const byId = new Map(list.map((e) => [e.id, e]));
+    return buildStatement(list.map((e) => ({ ...e, date: new Date(e.dateIso) }))).map((row) => ({
+      ...row,
+      date: fmtShortDate(row.date),
+      debit: row.debit.toNumber(),
+      credit: row.credit.toNumber(),
+      runningBalance: row.balance.toNumber(),
+      items: byId.get(row.id)?.items,
+    }));
   }, [statements, selectedStatementCp]);
+  const statementAging = aging[selectedStatementCp];
 
+  const settleCp = counterparties.find((c) => c.id === settleCpId);
+  const settleCurrency = (settleCp?.currency ?? "TRY") as "TRY" | "USD" | "EUR";
   const cpInvoices = useMemo(
-    () => openInvoices.filter((inv) => inv.counterpartyId === settleCpId),
-    [openInvoices, settleCpId],
+    () => openInvoices.filter((inv) => inv.counterpartyId === settleCpId && inv.currency === settleCurrency),
+    [openInvoices, settleCpId, settleCurrency],
   );
-
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
+  const cashOptions = cashRegisters.filter((c) => c.currency === settleCurrency);
+  const bankOptions = bankAccounts.filter((b) => b.currency === settleCurrency);
+  // Seçili kasa/banka carinin dövizinde değilse ilk uygun hesaba düşülür.
+  const effectiveCashId = cashOptions.some((c) => c.id === settleCashId) ? settleCashId : (cashOptions[0]?.id ?? "");
+  const effectiveBankId = bankOptions.some((b) => b.id === settleBankId) ? settleBankId : (bankOptions[0]?.id ?? "");
 
   function onAddCounterparty(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createCounterpartyAction({ code, name, type, currency, email, phone });
       if (!res.ok) {
@@ -159,16 +196,15 @@ export function CrmWorkspace({
 
   function onSubmitSettlement(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createCounterpartySettlementAction({
         counterpartyId: settleCpId,
         direction: settleDir,
         method: settleMethod,
         amount: Number(settleAmount),
-        currency: "TRY",
-        cashRegisterId: settleMethod === "CASH" ? settleCashId : undefined,
-        bankAccountId: settleMethod !== "CASH" ? settleBankId : undefined,
+        currency: settleCurrency,
+        cashRegisterId: settleMethod === "CASH" ? effectiveCashId : undefined,
+        bankAccountId: settleMethod !== "CASH" ? effectiveBankId : undefined,
         invoiceId: settleInvoiceId || undefined,
         description: settleDesc,
       });
@@ -185,7 +221,6 @@ export function CrmWorkspace({
 
   function onSubmitReconciliation(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createReconciliationAction({
         counterpartyId: reconCpId,
@@ -208,15 +243,18 @@ export function CrmWorkspace({
     setExpandedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
   }
 
-  const totalReceivable = counterparties.filter((c) => c.balance > 0).reduce((s, c) => s + c.balance, 0);
-  const totalPayable = counterparties.filter((c) => c.balance < 0).reduce((s, c) => s + Math.abs(c.balance), 0);
+  // Toplamlar yalnız TL carilerden: farklı dövizdeki bakiyeler kur olmadan toplanamaz.
+  const tryCounterparties = counterparties.filter((c) => c.currency === "TRY");
+  const totalReceivable = tryCounterparties.filter((c) => c.balance > 0).reduce((s, c) => s + c.balance, 0);
+  const totalPayable = tryCounterparties.filter((c) => c.balance < 0).reduce((s, c) => s + Math.abs(c.balance), 0);
+  const foreignCount = counterparties.length - tryCounterparties.length;
 
   return (
     <div className="flex flex-col gap-[var(--page-gap)]">
       <PageHeader
         title="Cari Hesaplar"
         description="Müşteri ve tedarikçi kartları, kasa/banka zorunlu tahsilat & ödeme, yürüyen bakiyeli ekstre ve mutabakat."
-        badge={<StatusBadge label={dbReady ? `${counterparties.length} Cari` : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label={`${activeCounterparties.length} aktif cari`} tone="info" />}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -238,7 +276,9 @@ export function CrmWorkspace({
         </Card>
         <Card>
           <CardHeader className="pb-2">
-            <Typography variant="caption">Net Cari Bakiye</Typography>
+            <Typography variant="caption">
+              Net Cari Bakiye (TL){foreignCount > 0 ? ` · ${foreignCount} dövizli cari hariç` : ""}
+            </Typography>
             <CardTitle>
               <MoneyText amount={totalReceivable - totalPayable} tone="auto" size="kpi" />
             </CardTitle>
@@ -272,10 +312,10 @@ export function CrmWorkspace({
             <CardContent>
               <form onSubmit={onAddCounterparty} className="grid grid-cols-1 gap-3 md:grid-cols-6">
                 <Input
-                  placeholder="Cari Kodu (CR-001)"
+                  placeholder="Kod (boşsa otomatik)"
+                  aria-label="Cari kodu"
                   value={code}
                   onChange={(e) => setCode(e.target.value)}
-                  required
                 />
                 <Input
                   placeholder="Unvan / Firma Adı"
@@ -333,6 +373,7 @@ export function CrmWorkspace({
                     <TableHead>Tür</TableHead>
                     <TableHead>İletişim</TableHead>
                     <TableHead className="text-right">Bakiye</TableHead>
+                    <TableHead className="w-24" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -341,15 +382,24 @@ export function CrmWorkspace({
                     return (
                       <TableRow key={cp.id}>
                         <TableCell className="text-caption font-mono">{cp.code}</TableCell>
-                        <TableCell className="font-medium">{cp.name}</TableCell>
+                        <TableCell className="font-medium">
+                          {cp.name}
+                          {cp.isActive ? null : <StatusBadge label="Pasif" tone="muted" className="ml-2" />}
+                        </TableCell>
                         <TableCell>
                           <StatusBadge label={meta.label} tone={meta.tone} />
                         </TableCell>
                         <TableCell className="text-muted-foreground text-caption">
-                          {cp.phone ?? cp.email ?? "—"}
+                          {cp.phone || cp.email || "—"}
                         </TableCell>
                         <TableCell className="text-right">
                           <MoneyText amount={cp.balance} currency={cp.currency} tone="auto" />
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(cp)}>
+                            <Pencil className="size-3.5" />
+                            Düzenle
+                          </Button>
                         </TableCell>
                       </TableRow>
                     );
@@ -377,7 +427,7 @@ export function CrmWorkspace({
                       <SelectValue placeholder="Cari seçin" />
                     </SelectTrigger>
                     <SelectContent>
-                      {counterparties.map((cp) => (
+                      {activeCounterparties.map((cp) => (
                         <SelectItem key={cp.id} value={cp.id}>
                           {cp.code} — {cp.name}
                         </SelectItem>
@@ -416,12 +466,12 @@ export function CrmWorkspace({
                 {settleMethod === "CASH" ? (
                   <div className="space-y-1">
                     <Label>Kasa Seçimi</Label>
-                    <Select value={settleCashId} onValueChange={setSettleCashId}>
+                    <Select value={effectiveCashId} onValueChange={setSettleCashId}>
                       <SelectTrigger>
                         <SelectValue placeholder="Kasa seçin" />
                       </SelectTrigger>
                       <SelectContent>
-                        {cashRegisters.map((c) => (
+                        {cashOptions.map((c) => (
                           <SelectItem key={c.id} value={c.id}>
                             {c.name}
                           </SelectItem>
@@ -432,12 +482,12 @@ export function CrmWorkspace({
                 ) : (
                   <div className="space-y-1">
                     <Label>Banka Hesabı Seçimi</Label>
-                    <Select value={settleBankId} onValueChange={setSettleBankId}>
+                    <Select value={effectiveBankId} onValueChange={setSettleBankId}>
                       <SelectTrigger>
                         <SelectValue placeholder="Banka seçin" />
                       </SelectTrigger>
                       <SelectContent>
-                        {bankAccounts.map((b) => (
+                        {bankOptions.map((b) => (
                           <SelectItem key={b.id} value={b.id}>
                             {b.bankName}
                           </SelectItem>
@@ -447,7 +497,7 @@ export function CrmWorkspace({
                   </div>
                 )}
                 <div className="space-y-1">
-                  <Label>Tutar (TRY)</Label>
+                  <Label>Tutar ({settleCurrency})</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -492,6 +542,7 @@ export function CrmWorkspace({
         </TabsContent>
 
         <TabsContent value="statement" className="space-y-4">
+          {statementAging ? <AgingCard aging={statementAging} currency={statementCp?.currency ?? "TRY"} /> : null}
           <Card>
             <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
@@ -546,7 +597,7 @@ export function CrmWorkspace({
                     const hasItems = Boolean(row.items && row.items.length > 0);
                     const expanded = expandedIds.includes(row.id);
                     return (
-                      <>
+                      <Fragment key={row.id}>
                         <TableRow key={row.id}>
                           <TableCell>
                             {hasItems ? (
@@ -569,13 +620,13 @@ export function CrmWorkspace({
                           <TableCell className="text-caption font-mono">{row.documentNo}</TableCell>
                           <TableCell>{row.description}</TableCell>
                           <TableCell className="text-right">
-                            <MoneyText amount={row.debit} currency={row.currency} />
+                            <MoneyText amount={row.debit} currency={statementCp?.currency} />
                           </TableCell>
                           <TableCell className="text-right">
-                            <MoneyText amount={row.credit} currency={row.currency} />
+                            <MoneyText amount={row.credit} currency={statementCp?.currency} />
                           </TableCell>
                           <TableCell className="text-right">
-                            <MoneyText amount={row.runningBalance} currency={row.currency} tone="auto" />
+                            <MoneyText amount={row.runningBalance} currency={statementCp?.currency} tone="auto" />
                           </TableCell>
                         </TableRow>
                         {expanded && row.items ? (
@@ -589,16 +640,16 @@ export function CrmWorkspace({
                                     className="border-border/50 flex justify-between border-b py-1"
                                   >
                                     <span>
-                                      {item.productName} ({item.quantity} adet × {item.unitPrice.toFixed(2)})
+                                      {item.productName} ({item.quantity} {item.unit} × {item.unitPrice.toFixed(2)})
                                     </span>
-                                    <MoneyText amount={item.lineTotal} currency={row.currency} />
+                                    <MoneyText amount={item.lineTotal} currency={item.currency} />
                                   </div>
                                 ))}
                               </div>
                             </TableCell>
                           </TableRow>
                         ) : null}
-                      </>
+                      </Fragment>
                     );
                   })}
                 </TableBody>
@@ -704,6 +755,8 @@ export function CrmWorkspace({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <CounterpartyEditDialog counterparty={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }

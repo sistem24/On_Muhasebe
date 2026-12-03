@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { AuditAction, type InvoiceType, type Prisma } from "@/generated/prisma/client";
+import { nextCounterpartyCode } from "@/lib/accounting/codes";
 import { InvoiceCalcError } from "@/lib/accounting/invoice-calc";
 import { AccountingError, cancelInvoice, postInvoice } from "@/lib/accounting/invoice-posting";
 import { writeAuditLogTx } from "@/lib/audit";
@@ -206,8 +207,8 @@ export async function quickCreateCounterpartyAction(input: z.infer<typeof quickC
   }
 
   try {
-    const code = `CR-${Date.now().toString().slice(-6)}`;
     const created = await prisma.$transaction(async (tx) => {
+      const code = await nextCounterpartyCode(tx, ctx.tenant.id, "CUSTOMER");
       const card = await tx.counterparty.create({
         data: {
           tenantId: ctx.tenant.id,

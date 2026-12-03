@@ -11,22 +11,35 @@ import {
   type PaymentMethod,
   type ReconciliationStatus,
 } from "@/generated/prisma/client";
+import { isUniqueViolation, nextCounterpartyCode } from "@/lib/accounting/codes";
 import { AccountingError, applyPaymentToInvoice } from "@/lib/accounting/invoice-posting";
 import { money } from "@/lib/accounting/money";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
 
+const taxNumberField = z
+  .string()
+  .trim()
+  .refine((v) => v === "" || /^[0-9]{10,11}$/.test(v), "VKN 10, TCKN 11 haneli olmalıdır.")
+  .optional();
+
 const counterpartySchema = z.object({
-  code: z.string().min(2, "Cari kodu en az 2 karakter olmalıdır."),
-  name: z.string().min(2, "Cari unvanı en az 2 karakter olmalıdır."),
+  /** Boş bırakılırsa türüne göre otomatik verilir (C-0001, S-0001, K-0001). */
+  code: z.string().trim().max(20).optional(),
+  name: z.string().trim().min(2, "Cari unvanı en az 2 karakter olmalıdır.").max(200),
   type: z.enum(["CUSTOMER", "SUPPLIER", "BOTH"]),
   currency: z.enum(["TRY", "USD", "EUR"]),
-  taxOffice: z.string().optional(),
-  taxNumber: z.string().optional(),
-  email: z.string().email("Geçerli bir e-posta giriniz.").or(z.literal("")).optional(),
-  phone: z.string().optional(),
-  address: z.string().optional(),
+  taxOffice: z.string().trim().max(80).optional(),
+  taxNumber: taxNumberField,
+  email: z.email("Geçerli bir e-posta giriniz.").or(z.literal("")).optional(),
+  phone: z.string().trim().max(30).optional(),
+  address: z.string().trim().max(400).optional(),
+});
+
+const updateCounterpartySchema = counterpartySchema.omit({ code: true }).extend({
+  id: z.string().min(1),
+  isActive: z.boolean(),
 });
 
 const settlementSchema = z.object({
@@ -60,10 +73,11 @@ export async function createCounterpartyAction(input: z.infer<typeof counterpart
 
   try {
     await prisma.$transaction(async (tx) => {
+      const code = parsed.data.code?.toUpperCase() || (await nextCounterpartyCode(tx, ctx.tenant.id, parsed.data.type));
       const created = await tx.counterparty.create({
         data: {
           tenantId: ctx.tenant.id,
-          code: parsed.data.code.trim().toUpperCase(),
+          code,
           name: parsed.data.name.trim(),
           type: parsed.data.type as CounterpartyType,
           currency: parsed.data.currency,
@@ -84,10 +98,70 @@ export async function createCounterpartyAction(input: z.infer<typeof counterpart
       });
     });
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Cari kart oluşturulamadı." };
+    if (isUniqueViolation(err)) return { ok: false as const, error: "Bu cari kodu zaten kullanılıyor." };
+    console.error("Cari oluşturma hatası", err);
+    return { ok: false as const, error: "Cari kart oluşturulamadı." };
   }
 
   revalidatePath("/dashboard/crm");
+  revalidatePath("/dashboard/invoice");
+  return { ok: true as const };
+}
+
+/** Cari kartı günceller. Hareket görmüş carinin dövizi değiştirilemez (bakiye o dövizde tutulur). */
+export async function updateCounterpartyAction(input: z.input<typeof updateCounterpartySchema>) {
+  const ctx = await requireTenantContext("counterparty:manage");
+  const parsed = updateCounterpartySchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Geçersiz cari verisi." };
+  }
+  const d = parsed.data;
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const current = await tx.counterparty.findFirst({
+        where: { id: d.id, tenantId: ctx.tenant.id },
+        include: { _count: { select: { invoices: true, transactions: true } } },
+      });
+      if (!current) throw new AccountingError("Cari kart bulunamadı.");
+      if (current.currency !== d.currency && (current._count.invoices > 0 || current._count.transactions > 0)) {
+        throw new AccountingError("Hareket görmüş carinin para birimi değiştirilemez.");
+      }
+      if (!d.isActive && !money(current.balance).isZero()) {
+        throw new AccountingError("Bakiyesi sıfır olmayan cari pasifleştirilemez.");
+      }
+
+      await tx.counterparty.update({
+        where: { id: current.id, tenantId: ctx.tenant.id },
+        data: {
+          name: d.name,
+          type: d.type as CounterpartyType,
+          currency: d.currency,
+          taxOffice: d.taxOffice || null,
+          taxNumber: d.taxNumber || null,
+          email: d.email || null,
+          phone: d.phone || null,
+          address: d.address || null,
+          isActive: d.isActive,
+        },
+      });
+      await writeAuditLogTx(tx, {
+        tenantId: ctx.tenant.id,
+        userId: ctx.user.id,
+        module: "crm",
+        action: AuditAction.UPDATE,
+        recordId: current.id,
+        summary: `Cari kart güncellendi: ${current.code} - ${d.name}${d.isActive ? "" : " (pasif)"}`,
+      });
+    });
+  } catch (err) {
+    if (err instanceof AccountingError) return { ok: false as const, error: err.message };
+    console.error("Cari güncelleme hatası", err);
+    return { ok: false as const, error: "Cari kart güncellenemedi." };
+  }
+
+  revalidatePath("/dashboard/crm");
+  revalidatePath("/dashboard/invoice");
   return { ok: true as const };
 }
 

@@ -8,7 +8,7 @@ This repository uses the shadcn `radix-nova` style. The shadcn CLI reports `base
 
 <!-- BEGIN:nextjs-agent-rules -->
 
-# This is NOT the Next.js you know
+## This is NOT the Next.js you know
 
 This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
 
@@ -96,3 +96,26 @@ Keep a component inside its route until it is reused by another feature. Do not 
 - Include screenshots for new screens and material visual changes. Include mobile and dark-theme states when relevant.
 - Explain new reusable patterns or dependencies in the pull request.
 - Follow `CONTRIBUTING.md` for the contribution workflow.
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
+
+## OnMuhasebe project rules
+
+This repository is a Turkish pre-accounting (ön muhasebe) multi-tenant SaaS built on the Studio Admin template. The roadmap lives in `docs/YOL-HARITASI.md`.
+
+- **Three surfaces, one design system:** Landing (`src/app/(external)`), Tenant (`src/app/(main)/dashboard`), Platform Admin (`src/app/(main)/admin`, planned). All three must use the same tokens, `Typography`, and `PageHeader` so headings, subtitles, body text, and colors stay consistent.
+- **Typography:** Use `Typography` / `PageHeader` from `src/components/shared/` and the `--fs-*` tokens in `globals.css`. Do not add arbitrary sizes (`text-[13px]`), raw hex colors, or ad-hoc font weights.
+- **UI language:** All user-facing text is Turkish. Format numbers, currency, and dates with the `tr-TR` locale (`MoneyText` for money).
+- **Money:** Store money as Prisma `Decimal`; calculate totals, VAT, and balances on the server. Never use `Float` for money.
+- **Tenant isolation:** Every tenant-owned query must filter by `tenantId`. Server actions and route handlers start with `requireTenantContext(<permission>)` (or an equivalent session check) and write an `AuditLog` entry for mutations.
+- **No fake data in production paths:** Do not render demo numbers when the database or session is unavailable; show an error or empty state instead.
+- **Environment variables:** Read server env through `src/lib/env.ts` (Zod-validated). Add new variables there and to `.env.example`.
+- **Database changes:** Edit `prisma/schema.prisma`, then create a migration with `npm run db:migrate -- --name <change>`. Never use `db push` against shared or production databases. Production applies migrations with `npm run db:migrate:deploy`.
+- **Seed:** `prisma/seed.ts` must stay idempotent. System data runs everywhere; the demo tenant runs only outside production or with `SEED_DEMO=true`.
+- **Deployment:** Self-hosted VPS (Nginx + PM2 + PostgreSQL) deployed from GitHub. Do not add Vercel, Cloudflare, or Docker specific code.

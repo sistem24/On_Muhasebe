@@ -19,7 +19,6 @@
 # misc
 .DS_Store
 *.pem
-*.sh
 
 # debug
 npm-debug.log*
@@ -27,11 +26,17 @@ yarn-debug.log*
 yarn-error.log*
 
 # local env files
+.env
 .env*.local
 
-# vercel
-.vercel
+# prisma generated client
+/src/generated/prisma
 
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local tools / scratch
+/.claude/settings.local.json
+/backups/
+*.dump

@@ -1,0 +1,165 @@
+# Ön Muhasebe SaaS — Canlıya Çıkış Yol Haritası
+
+> Hazırlanma: 2026-12-03 · Kapsam: Tenant → Landing → Admin · Yayın: Sanal sunucu (VPS) + GitHub, Vercel ve Docker yok.
+
+---
+
+## 0. Mevcut Durum Analizi (Özet)
+
+### 0.1 Şablon ilişkisi
+- `D:\Projeler\SABLON_PROJE` = **Studio Admin** (`arhamkhnz/next-shadcn-admin-dashboard`), Next.js 16 + React 19 + Tailwind v4 + shadcn `radix-nova`.
+- `06-OnMuhasebe` bu şablonun çatallanmış hâli. Şablonun kabuğu (sidebar, header, layout controls, tema presetleri, `(external)` landing, `auth/v2`) korunmuş; demo ekranlar (chat, mail, kanban, crypto, academy, legacy v1 vb.) silinmiş, yerine ön muhasebe modülleri eklenmiş. **Şablona sadakat açısından doğru yol üzerinde.**
+
+### 0.2 Var olanlar (güçlü yanlar)
+| Alan | Durum |
+|---|---|
+| Teknoloji | Next 16.5, React 19.3, TS 6, Tailwind 4, Prisma 7.10 (`@prisma/adapter-pg`), PostgreSQL 18 (yerelde kurulu), Better Auth 1.7, Zod 4, Biome 2 |
+| Veri modeli | `prisma/schema.prisma` 1.222 satır: Tenant, User/Session (Better Auth), Role/Permission (RBAC), AuditLog, Kasa/Banka/Çek, Cari + Mutabakat, Stok + Fiyat geçmişi, Teklif/Sipariş/İrsaliye/Fatura, e-Belge, Personel/Puantaj/İzin, Araç/Varlık, Üretim (BOM). Para alanları `Decimal` (73 alan, `Float` yok) ✅ |
+| Tenant modülleri | 14 ekran, her birinde Prisma kullanan `actions.ts`: finance, crm, products, invoice, e-documents, logistics, production, hr, calendar, assets, settings, users, roles, analytics/executive |
+| Altyapı | `tenant-context.ts` (oturum + tenant + izin), `rbac.ts`, `audit.ts`, `tenant-provisioning.ts`, PDF/Excel/PPTX dışa aktarım, e-entegratör adaptörü iskeleti, mailer |
+| Tasarım sistemi | `--fs-*` tipografi token'ları (`globals.css`), `Typography` ve `PageHeader` ortak bileşenleri, 10 tema preseti |
+
+### 0.3 Eksikler ve riskler (yayına engel olanlar ❗)
+1. ❗ **Git deposu yanlış yere bakıyor:** `origin` = şablonun yazarının deposu. 354 dosya commit edilmemiş. Kendi GitHub deponuz yok.
+2. ❗ **Migration yok:** `prisma/migrations` klasörü yok (yalnızca `db push`). Canlıda güvenli şema güncellemesi için migration geçmişi şart.
+3. ❗ **Sahte veri sızıntısı:** `dashboard/default/page.tsx`, DB/oturum yoksa uydurma rakamlar (485.000 ₺ satış vb.) gösteriyor. Canlıda kabul edilemez.
+4. ❗ **Şablondan kalma mock bileşenler:** `invoice/_components/*` (şablonun fatura demo’su), `hr/*` grafik kartları, `crm/opportunities-*`, `products/add-product-drawer`, `default/subscriber-overview` hâlâ `data.json`/`data.ts` kullanıyor.
+5. ❗ **Rota koruması yok:** `src/proxy.ts` devre dışı (`proxy.disabled.ts`). Koruma sadece sayfa içi `requireTenantContext` ile; API rotaları ve server action’lar tek tek denetlenmeli.
+6. ❗ **Auth eksikleri:** Şifre sıfırlama, e-posta doğrulama, kullanıcı daveti, oturum açma hız sınırı yok.
+7. ❗ **Platform Admin (süper yönetici) yok:** Tenant listesi, plan/abonelik, askıya alma vb. hiçbir şey yok; şemada `Plan`/`Subscription` modeli yok.
+8. **Tipografi tutarsızlığı:** `PageHeader` yalnızca 15 dosyada; `src/app` içinde 502 ham `text-sm/lg/...`, 13 keyfi `text-[..px]`, 6 sabit hex renk.
+9. **Dağıtım artıkları:** `package.json` → `deploy` Cloudflare (opennext) betiği; `.gitignore` `*.sh` dosyalarını yok sayıyor (dağıtım betiklerimiz depoya girmez).
+10. **Gereksinim belgesi eksik:** `D:\Projeler\OnMuhasebe\Docs\ai_studio_code.txt` diskte bulunamadı (tüm D: tarandı). Plan, mevcut kod ve şemadan çıkarılan kapsama göre yazıldı; belge gelince Faz 3 kapsamı onunla hizalanacak.
+
+---
+
+## 1. Mimari Kararlar
+
+| Karar | Seçim | Gerekçe |
+|---|---|---|
+| Uygulama sayısı | **Tek Next.js uygulaması**, üç yüzey: `/` Landing, `/dashboard/*` Tenant, `/admin/*` Platform Admin | Tek tasarım sistemi + tek `globals.css` + aynı `Typography`/`PageHeader` ⇒ üç yüzey arasında tutarlılık *yapısal olarak* garanti. Tek build, tek deploy. |
+| Alan adı | `ornek.com` (landing), `app.ornek.com` (tenant), `admin.ornek.com` (admin) — Nginx + `proxy.ts` ile host’a göre yönlendirme. İlk aşamada tek alan adı + yollar da olur. | Kurumsal görünüm, admin’i ayrı IP kısıtlamasıyla koruma imkânı |
+| Tenant izolasyonu | Paylaşılan DB, her tabloda `tenantId` + Prisma Client extension ile zorunlu filtre | Mevcut şemaya uygun, VPS’te tek PostgreSQL yeterli |
+| Para | `Decimal(18,2)` + sunucu tarafında hesap; istemcide yalnızca biçimlendirme | Kuruş kaybı olmaması |
+| Çalıştırma | `next build` → `next start` → **PM2** (veya systemd) + **Nginx** ters vekil + **Let’s Encrypt** | Docker/Vercel olmadan sade ve sağlam |
+| CI/CD | **GitHub Actions**: lint + typecheck + build → SSH ile VPS’e deploy betiği | GitHub zorunluluğu karşılanır |
+
+---
+
+## 2. Fazlar
+
+Her faz sonunda: commit + GitHub’a push + kısa demo/ekran görüntüsü + onayınız.
+
+### FAZ 0 — Temel ve güvence ✅ (2026-12-03)
+- [x] GitHub deposu `sistem24/On_Muhasebe` → `origin`; şablon deposu `upstream`
+- [x] Mevcut değişiklikler commit’lendi
+- [x] `.gitignore` düzeltmesi (`*.sh` artık yok sayılmıyor; `backups/`, `*.dump` eklendi)
+- [x] Cloudflare `deploy` betiği kaldırıldı; `typecheck`, `db:migrate:deploy`, `postinstall: prisma generate` eklendi; `engines.node >= 24`
+- [x] Ortam değişkeni doğrulama: `src/lib/env.ts` (Zod) — `prisma.ts`, `mailer.ts`, AI rotaları buradan okuyor; `.env.example` güncel
+- [x] Prisma **baseline migration** `prisma/migrations/0_init` (yerel DB ile fark yok, `applied` işaretlendi)
+- [x] Seed ikiye ayrıldı: sistem izinleri her ortamda, demo firma yalnızca geliştirmede / `SEED_DEMO=true`
+- [x] `biome check` (hata yok, 14 uyarı), `tsc --noEmit`, `next build` yeşil — kullanılmayan şablon dosyası `invoice/_components/invoice.tsx` silindi, 2 tip hatası düzeltildi
+- [x] `AGENTS.md` → “OnMuhasebe project rules”
+- [x] GitHub Actions CI: `.github/workflows/ci.yml` (check + typecheck + build)
+- Not: Çalıştırma `next start` + PM2 ile yapılacak (`standalone` gerekmiyor; sürüm klasörü + `current` bağı ile geri alma).
+
+### FAZ 1 — Ortak tasarım sistemi ve tipografi tutarlılığı (≈2–3 gün)
+Amaç: Landing, Tenant ve Admin’de başlık/alt başlık/gövde/etiket/renk **tek kaynaktan** gelsin.
+- [ ] Tipografi ölçeğinin son hâli: `--fs-*` token’ları + satır yüksekliği/ağırlık/harf aralığı token’ları (`globals.css`), mobil ölçek
+- [ ] `Typography` varyantlarını Tailwind v4 `@utility`/`@theme` ile `text-page-title`, `text-section-title` gibi semantik sınıflara çevirme (hem JSX hem CSS’te kullanılabilir)
+- [ ] Ortak kalıplar: `PageHeader`, `SectionHeader`, `StatCard`, `EmptyState`, `FormSection`, `DataTableShell`, `MoneyText`, `StatusBadge` (mevcutların tamamlanması)
+- [ ] Tüm tenant ekranlarında `PageHeader` kullanımı; ham `text-[13px]`, hex renkler, rastgele `font-bold` temizliği
+- [ ] Denetim betiği: `npm run check:typography` (keyfi boyut/hex/izinsiz ağırlık bulursa hata) → CI’a eklenir
+- [ ] Varsayılan tema: `BST_FUSION` + açık/koyu mod; diğer presetler tenant tercihi olarak kalır
+- [ ] Bu fazda `saas-tipografi` becerisi kullanılacak
+
+### FAZ 2 — Tenant çekirdeği: kimlik, yetki, izolasyon (≈3–4 gün)
+- [ ] `proxy.ts` aktif: `/dashboard/*` ve `/admin/*` için oturum kontrolü, host tabanlı yönlendirme
+- [ ] Better Auth: e-posta doğrulama, şifre sıfırlama, kullanıcı davet akışı (davet e-postası → şifre belirleme), oturum açma hız sınırlama
+- [ ] Kayıt → **Firma oluşturma sihirbazı** (unvan, VKN/TCKN, vergi dairesi, adres, para birimi, logo) → varsayılan roller/izinler/kasa/gider kategorileri (`tenant-provisioning.ts`)
+- [ ] Prisma extension ile `tenantId` zorunlu filtre; her server action başında `requireTenantContext(izin)`
+- [ ] Tüm yazma işlemlerinde `AuditLog`
+- [ ] Hata/boş/yükleniyor durumları için ortak `error.tsx`, `loading.tsx`, `not-found.tsx` (dashboard düzeyi)
+- [ ] Sahte veri fallback’lerinin tamamen kaldırılması (DB yoksa hata ekranı)
+
+### FAZ 3 — Tenant modülleri: ön muhasebe işlevselliği (≈2–3 hafta)
+Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama · izin kontrolü · boş/yükleniyor/hata durumları · arama/filtre/sayfalama · Excel/PDF dışa aktarım · mobil uyum · Türkçe sayı/tarih biçimi · audit log.
+
+**3A — MVP (yayın için zorunlu), öncelik sırasıyla**
+1. **Firma & Ayarlar** — firma bilgileri, logo, fatura numara serileri, KDV oranları, döviz
+2. **Cari Hesaplar** — müşteri/tedarikçi kartı, cari ekstre, bakiye, yaşlandırma, mutabakat
+3. **Stok & Hizmet** — ürün/hizmet kartı, birim, KDV, kritik stok, stok hareketleri (mock `add-product-drawer` → gerçek form)
+4. **Fatura** — alış/satış faturası, satır bazlı KDV/iskonto/tevkifat, taslak otomatik kayıt, PDF çıktısı, faturadan stok ve cari hareketi; şablondan kalan demo fatura bileşenlerinin modele bağlanması
+5. **Kasa, Banka, Çek/Senet** — tahsilat/ödeme, virman, çek-senet portföyü ve vade takibi
+6. **Giderler** — gider kategorileri, belge ekleme
+7. **Kontrol Paneli & Raporlar** — gerçek KPI’lar, gelir-gider, KDV özeti, cari bakiye, vadesi gelenler; Patron Paneli
+8. **Kullanıcılar & Roller** — davet, rol atama, izin matrisi
+
+**3B — Yayın sonrası / plana bağlı (özellik bayrağıyla gizlenebilir)**
+- Teklif → Sipariş → İrsaliye zinciri
+- e-Fatura/e-Arşiv/e-İrsaliye — gerçek entegrasyon bir **özel entegratör** sözleşmesi gerektirir; başlangıçta adaptör “test” modunda
+- Personel & Bordro (mock grafiklerin gerçek veriye bağlanması), Çalışma Takvimi
+- Şirket Varlıkları & Araçlar, Üretim (MRP)
+- AI asistan (salt okunur SQL) — güvenlik incelemesinden sonra
+
+### FAZ 4 — Kalite ve güvenlik (≈3–4 gün, Faz 3 ile paralel ilerler)
+- [ ] Birim testleri (Vitest): KDV/tevkifat/iskonto hesapları, cari bakiye, stok maliyeti
+- [ ] Uçtan uca duman testi (Playwright): kayıt → firma → cari → ürün → fatura → tahsilat → rapor
+- [ ] Güvenlik: HTTP başlıkları (CSP, HSTS), girdi doğrulama, dosya yükleme sınırları, tenant izolasyon testi (A firması B’nin verisini göremez)
+- [ ] KVKK: aydınlatma metni, açık rıza, veri dışa aktarma/silme talebi
+- [ ] Performans: kritik sorgulara indeks, sayfalama, `loading.tsx` iskeletleri
+
+### FAZ 5 — VPS’e yayın (≈1–2 gün)
+**Sunucu:** Ubuntu 24.04 LTS, en az 2 vCPU / 4 GB RAM / 40 GB SSD.
+- [ ] Sunucu sertleştirme: ayrı `deploy` kullanıcısı, SSH anahtarı, parola ile girişin kapatılması, `ufw` (22/80/443), `fail2ban`, otomatik güvenlik güncellemeleri
+- [ ] Kurulum: Node.js LTS (NodeSource veya `nvm`), PostgreSQL 18 (yalnızca localhost dinler), Nginx, Certbot, PM2
+- [ ] Veritabanı: ayrı DB kullanıcısı (en az yetki), güçlü parola
+- [ ] Uygulama: `/var/www/onmuhasebe` altında `releases/<tarih>` + `current` sembolik bağı (anında geri alma)
+- [ ] `deploy/deploy.sh`: `git fetch` → `npm ci` → `prisma migrate deploy` → `next build` → `pm2 reload` (kesintisiz)
+- [ ] GitHub Actions: `main`’e push → lint + typecheck + build → SSH ile `deploy.sh` (sırlar GitHub Secrets’ta; `.env` yalnız sunucuda)
+- [ ] Nginx: HTTPS, HTTP→HTTPS, gzip/brotli, statik önbellek, `client_max_body_size`, alt alan adları
+- [ ] Yedekleme: her gece `pg_dump` + 14 gün saklama + sunucu dışına kopya (ör. S3 uyumlu depolama); **geri yükleme testi**
+- [ ] İzleme: PM2 log rotasyonu, UptimeRobot/benzeri sağlık kontrolü (`/api/health`), hata bildirimi
+- [ ] Önce **staging** (ör. `test.ornek.com`), sonra production
+
+### FAZ 6 — Landing (tenant nihai hâle geldikten sonra) (≈3–4 gün)
+Şablonun `(external)` yapısı ve görsel dili korunarak:
+- [ ] Hero + ürün ekran görüntüleri (gerçek tenant ekranlarından)
+- [ ] Özellikler (modül bazlı), “Nasıl çalışır”, müşteri yorumları alanı
+- [ ] **Fiyatlandırma** (Admin’deki planlardan beslenir), SSS, İletişim formu
+- [ ] Yasal sayfalar: KVKK, Gizlilik, Kullanım Koşulları, Çerez politikası + çerez onayı
+- [ ] SEO: metadata, `sitemap.ts`, `robots.txt`, OG görselleri, yapılandırılmış veri
+- [ ] “Ücretsiz dene” → kayıt → firma sihirbazı akışı
+
+### FAZ 7 — Platform Admin (≈1 hafta)
+- [ ] Şema: `User.platformRole` (SUPER_ADMIN/SUPPORT), `Plan`, `Subscription`, `Invoice(platform)`, `Announcement`
+- [ ] `/admin` kabuğu — **tenant ile aynı sidebar/header/PageHeader** (tutarlılık)
+- [ ] Tenant listesi: arama, durum (aktif/deneme/askıda), kullanıcı sayısı, kullanım; askıya alma/aktifleştirme
+- [ ] Plan & abonelik yönetimi, deneme süresi, modül kısıtları (`hiddenModules` ile bağlantılı)
+- [ ] Destek için **denetimli “tenant olarak görüntüle”** (audit log’a yazılır, salt okunur)
+- [ ] Duyurular, sistem sağlığı, platform audit log görüntüleyici
+- [ ] Ödeme entegrasyonu (iyzico / PayTR) — ayrı alt faz
+
+---
+
+## 3. Takvim (yaklaşık)
+
+| Hafta | İş |
+|---|---|
+| 1 | Faz 0 + Faz 1 |
+| 2 | Faz 2 + Faz 3A (Ayarlar, Cari, Stok) |
+| 3 | Faz 3A (Fatura, Kasa/Banka/Çek, Gider) |
+| 4 | Faz 3A (Panel/Raporlar, Kullanıcılar) + Faz 4 |
+| 5 | Faz 5 (staging → production) — **Tenant canlıda** |
+| 6 | Faz 6 Landing |
+| 7–8 | Faz 7 Admin + ödeme |
+
+---
+
+## 4. Sizden gerekenler
+1. `ai_studio_code.txt` dosyasının doğru konumu (veya içeriği) — Faz 3 kapsamı bununla netleşecek.
+2. GitHub kullanıcı adı ve depo adı (özel depo önerilir).
+3. VPS sağlayıcısı ve erişim (IP, SSH anahtarı), işletim sistemi.
+4. Alan adı ve DNS yönetimine erişim.
+5. E-posta gönderimi için SMTP veya Resend hesabı.
+6. (Sonra) e-Fatura özel entegratörü ve ödeme sağlayıcısı tercihi.

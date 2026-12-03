@@ -28,6 +28,6 @@ export function authErrorMessage(error: AuthClientError | null | undefined, fall
 
 /** `?next=` gibi yönlendirme parametrelerini yalnızca uygulama içi göreli yollarla sınırlar (open redirect koruması). */
 export function safeInternalPath(value: string | null | undefined, fallback = "/dashboard/default"): string {
-  if (!value || !value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
+  if (!value?.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return fallback;
   return value;
 }

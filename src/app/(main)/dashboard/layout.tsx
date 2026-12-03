@@ -4,12 +4,13 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
 import { cn } from "cn";
-import { AlertTriangle, Building2, Phone } from "lucide-react";
+import { Building2, Phone } from "lucide-react";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { navItemsWithoutPermission } from "@/lib/rbac";
 import { getSessionContext } from "@/lib/tenant-context";
 import { getPreference } from "@/server/server-actions";
 
@@ -29,34 +30,22 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
     getSessionContext(),
   ]);
 
-  if (ctx.dbReady && !ctx.authenticated) {
+  if (!ctx.dbReady) {
+    // error.tsx yakalar: sahte/önizleme veri göstermek yerine açık bir hata ekranı.
+    throw new Error("Veritabanına ulaşılamadı.");
+  }
+  if (!ctx.authenticated || !ctx.user) {
     redirect("/auth/v2/login");
   }
-
-  if (ctx.dbReady && ctx.authenticated && !ctx.tenant) {
-    redirect("/auth/v2/register");
+  if (!ctx.tenant) {
+    redirect("/onboarding");
   }
 
-  const activeUser = ctx.user ?? {
-    id: "preview",
-    name: "Demo Yönetici",
-    email: "info@demokobi.com.tr",
-    image: null,
-    roleName: "Önizleme",
-  };
-
-  const activeTenant = ctx.tenant ?? {
-    id: "preview-tenant",
-    name: "Demo KOBİ A.Ş.",
-    slug: "demo-kobi",
-    taxOffice: null,
-    taxNumber: null,
-    phone: "+90 (216) 555 00 00",
-    email: "info@demokobi.com.tr",
-    address: "İstanbul, Türkiye",
-    baseCurrency: "TRY",
-    hiddenModules: [],
-    defaultTheme: "BST_FUSION",
+  const activeUser = ctx.user;
+  const activeTenant = {
+    ...ctx.tenant,
+    // Firmanın kapattığı modüller + kullanıcının rol izni olmayan menü öğeleri.
+    hiddenModules: [...new Set([...ctx.tenant.hiddenModules, ...navItemsWithoutPermission(ctx.permissions)])],
   };
 
   return (
@@ -127,16 +116,6 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
             </div>
           </div>
         </header>
-
-        {!ctx.dbReady ? (
-          <div className="border-warning/30 bg-warning/10 text-foreground text-caption flex items-center gap-2 border-b px-4 py-2 lg:px-6">
-            <AlertTriangle className="text-warning size-4 shrink-0" />
-            <span>
-              PostgreSQL bağlantısı aktif değil — şu an önizleme modundasınız. Canlı oturum ve kayıt için yerel
-              PostgreSQL servisini başlatıp <code className="font-mono">npm run db:push</code> çalıştırın.
-            </span>
-          </div>
-        ) : null}
 
         {/* Pages can set data-content-padding="false" to render full-bleed app layouts. */}
         <div className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-4 has-data-[content-padding=false]:p-0 md:p-6 md:has-data-[content-padding=false]:p-0">

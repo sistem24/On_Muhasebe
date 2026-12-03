@@ -105,7 +105,7 @@ export async function executeProductionOrderAction(input: z.infer<typeof produce
         totalMaterialCost += requiredQty * unitCost;
 
         await tx.product.update({
-          where: { id: item.materialId },
+          where: { id: item.materialId, tenantId: ctx.tenant.id },
           data: { stockQuantity: { decrement: requiredQty } },
         });
         await tx.stockMovement.create({
@@ -124,7 +124,7 @@ export async function executeProductionOrderAction(input: z.infer<typeof produce
 
       const unitOutputCost = quantity > 0 ? totalMaterialCost / quantity : 0;
       await tx.product.update({
-        where: { id: recipe.productId },
+        where: { id: recipe.productId, tenantId: ctx.tenant.id },
         data: { stockQuantity: { increment: quantity } },
       });
       await tx.stockMovement.create({

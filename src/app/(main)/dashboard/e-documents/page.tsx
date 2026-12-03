@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
-import { EDocumentDirection, EDocumentKind, EDocumentStatus, EIntegratorEnv } from "@/generated/prisma/client";
+import { EIntegratorEnv } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { EDocumentsWorkspace } from "./_components/e-documents-workspace";
 
@@ -14,43 +14,7 @@ export const metadata: Metadata = {
 };
 
 export default async function EDocumentsPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <EDocumentsWorkspace
-        dbReady={false}
-        config={{
-          provider: "Uyumsoft",
-          environment: EIntegratorEnv.TEST,
-          apiUrl: "https://efatura-test.uyumsoft.com.tr/Services/Integration",
-          username: "UyumsoftTest",
-          invoiceSeries: "FTR",
-          waybillSeries: "IRS",
-        }}
-        documents={[
-          {
-            id: "ed1",
-            kind: EDocumentKind.E_FATURA,
-            direction: EDocumentDirection.OUTBOUND,
-            ettn: "8A4F1C92-1234-4B56-9A8B-001122334455",
-            documentNo: "FTR-2026-001",
-            status: EDocumentStatus.ACCEPTED,
-            sentAt: "01.12.2026",
-          },
-        ]}
-        pendingInvoices={[
-          {
-            id: "inv1",
-            invoiceNumber: "FTR-2026-002",
-            counterpartyName: "Anadolu Makine Ltd.",
-            grandTotal: 145000,
-            currency: "TRY",
-          },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("invoice:manage");
 
   const tenantId = ctx.tenant.id;
   const [config, docs, invoices] = await Promise.all([

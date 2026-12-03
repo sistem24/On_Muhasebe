@@ -92,3 +92,31 @@ export type PermissionCode = (typeof PERMISSION_CATALOG)[number]["code"];
 export function hasPermission(permissions: readonly string[], code: PermissionCode): boolean {
   return permissions.includes(code);
 }
+
+/** Menü öğesi (sidebar-items id) → görüntülemek için gereken izin. Sayfalardaki requireTenantContext ile aynıdır. */
+const NAV_ITEM_PERMISSION: Record<string, PermissionCode> = {
+  default: "dashboard:read",
+  executive: "dashboard:read",
+  finance: "finance:manage",
+  analytics: "report:read",
+  crm: "counterparty:manage",
+  products: "product:manage",
+  invoice: "invoice:manage",
+  "invoice-list": "invoice:manage",
+  "e-documents": "invoice:manage",
+  logistics: "invoice:manage",
+  production: "production:manage",
+  hr: "hr:manage",
+  calendar: "hr:manage",
+  assets: "asset:manage",
+  "settings-menu": "settings:manage",
+  users: "settings:manage",
+  roles: "settings:manage",
+};
+
+/** Kullanıcının izni olmadığı menü öğeleri: firma düzeyindeki gizli modüllerle birleştirilerek menüden çıkarılır. */
+export function navItemsWithoutPermission(permissions: readonly string[]): string[] {
+  return Object.entries(NAV_ITEM_PERMISSION)
+    .filter(([, code]) => !hasPermission(permissions, code))
+    .map(([id]) => id);
+}

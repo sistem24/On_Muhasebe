@@ -127,12 +127,12 @@ export async function createEmployeePaymentAction(input: z.infer<typeof paymentS
 
       if (d.method === "CASH" && d.cashRegisterId) {
         await tx.cashRegister.update({
-          where: { id: d.cashRegisterId },
+          where: { id: d.cashRegisterId, tenantId: ctx.tenant.id },
           data: { balance: { decrement: d.amount } },
         });
       } else if (d.bankAccountId) {
         await tx.bankAccount.update({
-          where: { id: d.bankAccountId },
+          where: { id: d.bankAccountId, tenantId: ctx.tenant.id },
           data: { balance: { decrement: d.amount } },
         });
       }
@@ -263,7 +263,7 @@ export async function createLeaveRecordAction(input: z.infer<typeof leaveSchema>
 
       if (d.leaveType === "ANNUAL") {
         await tx.employee.update({
-          where: { id: emp.id },
+          where: { id: emp.id, tenantId: ctx.tenant.id },
           data: { leaveBalanceDays: { decrement: d.daysCount } },
         });
       }

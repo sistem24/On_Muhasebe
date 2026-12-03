@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { CrmWorkspace, type StatementEntry } from "./_components/crm-workspace";
 
@@ -15,65 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CrmPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <CrmWorkspace
-        dbReady={false}
-        counterparties={[
-          {
-            id: "cp1",
-            code: "CR-001",
-            name: "Anadolu Makine Ltd.",
-            type: "CUSTOMER",
-            currency: "TRY",
-            email: "finans@anadolumakine.com",
-            phone: "+90 216 555 11 22",
-            balance: 145000,
-          },
-          {
-            id: "cp2",
-            code: "CR-002",
-            name: "Marmara Çelik A.Ş.",
-            type: "SUPPLIER",
-            currency: "TRY",
-            email: "muhasebe@marmaracelik.com",
-            phone: "+90 212 444 33 11",
-            balance: -68500,
-          },
-        ]}
-        cashRegisters={[{ id: "c1", name: "Merkez TL Kasası" }]}
-        bankAccounts={[{ id: "b1", bankName: "Örnek İş Bankası" }]}
-        openInvoices={[{ id: "inv1", invoiceNumber: "FTR-2026-001", counterpartyId: "cp1", remaining: 85000 }]}
-        statements={[
-          {
-            id: "st1",
-            counterpartyId: "cp1",
-            date: "01.12.2026",
-            documentNo: "FTR-2026-001",
-            description: "Satış Faturası",
-            debit: 145000,
-            credit: 0,
-            currency: "TRY",
-            items: [{ productName: "Endüstriyel Pompa X200", quantity: 5, unitPrice: 29000, lineTotal: 145000 }],
-          },
-        ]}
-        reconciliations={[
-          {
-            id: "rec1",
-            counterpartyName: "Anadolu Makine Ltd.",
-            period: "01.01.2026 - 03.12.2026",
-            ourBalance: 145000,
-            reportedBalance: 145000,
-            difference: 0,
-            documentNo: "MTB-2026-12",
-            status: "MATCHED",
-          },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("counterparty:manage");
 
   const tenantId = ctx.tenant.id;
   const [counterparties, cashRegisters, bankAccounts, invoices, transactions, reconciliations] = await Promise.all([

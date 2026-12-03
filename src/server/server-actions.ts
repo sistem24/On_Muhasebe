@@ -10,7 +10,11 @@ import {
   parsePreference,
 } from "@/lib/preferences/preferences-config";
 
+/** Yalnızca arayüz tercih çerezleri okunup yazılabilir; oturum ve diğer çerezler bu action'lardan erişilemez. */
+const ALLOWED_COOKIE_KEYS = new Set<string>([...Object.keys(PREFERENCE_REGISTRY), "sidebar_state"]);
+
 export async function getValueFromCookie(key: string): Promise<string | undefined> {
+  if (!ALLOWED_COOKIE_KEYS.has(key)) return undefined;
   const cookieStore = await cookies();
   return cookieStore.get(key)?.value;
 }
@@ -20,6 +24,7 @@ export async function setValueToCookie(
   value: string,
   options: { path?: string; maxAge?: number } = {},
 ): Promise<void> {
+  if (!ALLOWED_COOKIE_KEYS.has(key) || value.length > 200) return;
   const cookieStore = await cookies();
   cookieStore.set(key, value, {
     path: options.path ?? "/",

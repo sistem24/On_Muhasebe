@@ -118,7 +118,7 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
         });
         if (!cash) throw new Error("Kasa bulunamadı.");
         await tx.cashRegister.update({
-          where: { id: cash.id },
+          where: { id: cash.id, tenantId: ctx.tenant.id },
           data: { balance: { increment: data.direction === "COLLECTION" ? data.amount : -data.amount } },
         });
       } else if (data.bankAccountId) {
@@ -127,7 +127,7 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
         });
         if (!bank) throw new Error("Banka hesabı bulunamadı.");
         await tx.bankAccount.update({
-          where: { id: bank.id },
+          where: { id: bank.id, tenantId: ctx.tenant.id },
           data: { balance: { increment: data.direction === "COLLECTION" ? data.amount : -data.amount } },
         });
       }
@@ -135,7 +135,7 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
       // Alacak bakiyesi (+) iken tahsilat düşer (-), ödeme (+) artırır
       const balanceDelta = data.direction === "COLLECTION" ? -data.amount : data.amount;
       await tx.counterparty.update({
-        where: { id: counterparty.id },
+        where: { id: counterparty.id, tenantId: ctx.tenant.id },
         data: { balance: { increment: balanceDelta } },
       });
 
@@ -148,7 +148,7 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
           const grand = Number(invoice.grandTotal);
           const nextStatus = nextPaid >= grand ? InvoiceStatus.PAID : InvoiceStatus.PARTIAL_PAID;
           await tx.invoice.update({
-            where: { id: invoice.id },
+            where: { id: invoice.id, tenantId: ctx.tenant.id },
             data: { paidAmount: nextPaid, status: nextStatus },
           });
         }

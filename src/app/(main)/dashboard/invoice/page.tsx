@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
-import { InvoiceStatus, InvoiceType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import type { InvoiceFormValues } from "./_components/data";
 import { InvoiceWorkspace } from "./_components/invoice-workspace";
@@ -18,105 +17,7 @@ export const metadata: Metadata = {
 };
 
 export default async function InvoicePage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <InvoiceWorkspace
-        dbReady={false}
-        tenantInfo={{
-          name: "Demo KOBİ A.Ş.",
-          email: "info@demokobi.com.tr",
-          phone: "+90 (216) 555 00 00",
-          website: "demokobi.com.tr",
-          addressLines: ["Organize Sanayi Bölgesi 1. Cadde No:14", "İstanbul, Türkiye"],
-          taxId: "Kadıköy V.D. / 1234567890",
-          issuerName: "Demo Yönetici",
-        }}
-        bankAccounts={[
-          {
-            id: "bank1",
-            bankName: "Örnek İş Bankası",
-            branch: "Kadıköy Şubesi",
-            accountNumber: "1234567",
-            iban: "TR12 0006 4000 0011 2345 6789 01",
-            currency: "TRY",
-          },
-        ]}
-        counterparties={[
-          {
-            id: "cp1",
-            name: "Anadolu Makine Ltd.",
-            email: "finans@anadolumakine.com",
-            addressLines: ["İkitelli OSB Mah. No:42", "Başakşehir, İstanbul"],
-            taxId: "İkitelli V.D. / 9876543210",
-          },
-          {
-            id: "cp2",
-            name: "Marmara Lojistik A.Ş.",
-            email: "muhasebe@marmaralojistik.com",
-            addressLines: ["Gebze OSB 4. Sokak No:8", "Kocaeli, Türkiye"],
-            taxId: "Gebze V.D. / 4567891230",
-          },
-        ]}
-        products={[
-          {
-            id: "p1",
-            code: "STK-101",
-            name: "Endüstriyel Pompa X200",
-            kind: "FINISHED_GOOD",
-            salePrice: 29000,
-            purchasePrice: 18500,
-            vatRate: 20,
-          },
-          {
-            id: "p2",
-            code: "HZM-001",
-            name: "Kurulum ve Devreye Alma Hizmeti",
-            kind: "SERVICE",
-            salePrice: 2500,
-            purchasePrice: 0,
-            vatRate: 20,
-          },
-        ]}
-        invoices={[
-          {
-            id: "inv1",
-            invoiceNumber: "FTR-2026-001",
-            type: InvoiceType.SALES,
-            counterpartyId: "cp1",
-            counterpartyName: "Anadolu Makine Ltd.",
-            counterpartyEmail: "finans@anadolumakine.com",
-            counterpartyAddressLines: ["İkitelli OSB Mah. No:42", "Başakşehir, İstanbul"],
-            counterpartyTaxId: "İkitelli V.D. / 9876543210",
-            issueDateIso: "2026-12-01",
-            dueDateIso: "2026-12-15",
-            issueDate: "01.12.2026",
-            currency: "TRY",
-            subtotal: 120833.33,
-            discountTotal: 0,
-            vatTotal: 24166.67,
-            grandTotal: 145000,
-            paidAmount: 60000,
-            status: InvoiceStatus.PARTIAL_PAID,
-            notes: "Örnek kısmi ödenmiş fatura",
-            items: [
-              {
-                id: "ii1",
-                productId: "p1",
-                description: "Endüstriyel Pompa X200",
-                quantity: 4,
-                unitPrice: 29000,
-                discountRate: 0,
-                vatRate: 20,
-              },
-            ],
-          },
-        ]}
-        drafts={[]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("invoice:manage");
 
   const tenantId = ctx.tenant.id;
   const [tenantRecord, bankAccounts, counterparties, products, invoices, drafts] = await Promise.all([

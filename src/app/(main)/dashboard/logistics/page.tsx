@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
-import { OrderStatus, QuoteStatus, TradeDirection, WaybillStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { LogisticsWorkspace } from "./_components/logistics-workspace";
 
@@ -16,70 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function LogisticsPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <LogisticsWorkspace
-        dbReady={false}
-        counterparties={[{ id: "cp1", name: "Anadolu Makine Ltd." }]}
-        products={[
-          {
-            id: "p1",
-            code: "STK-101",
-            name: "Endüstriyel Pompa X200",
-            purchasePrice: 18500,
-            salePrice: 29000,
-            vatRate: 20,
-          },
-        ]}
-        quotes={[
-          {
-            id: "q1",
-            quoteNumber: "TKL-2026-004",
-            counterpartyName: "Anadolu Makine Ltd.",
-            issueDate: "01.12.2026",
-            validUntil: "15.12.2026",
-            status: QuoteStatus.APPROVED,
-            rejectionReason: null,
-            totalAmount: 174000,
-            totalCost: 92500,
-            profitMarginPct: 36.2,
-          },
-        ]}
-        orders={[
-          {
-            id: "o1",
-            orderNumber: "SPR-2026-011",
-            direction: TradeDirection.SALES,
-            counterpartyName: "Anadolu Makine Ltd.",
-            orderDate: "02.12.2026",
-            status: OrderStatus.OPEN,
-            totalAmount: 174000,
-          },
-        ]}
-        waybills={[
-          {
-            id: "w1",
-            waybillNumber: "IRS-2026-008",
-            direction: TradeDirection.SALES,
-            counterpartyName: "Anadolu Makine Ltd.",
-            issueDate: "03.12.2026",
-            status: WaybillStatus.PARTIAL_INVOICED,
-            items: [
-              {
-                id: "wi1",
-                productName: "Endüstriyel Pompa X200",
-                shippedQty: 5,
-                invoicedQty: 3,
-                unitPrice: 29000,
-              },
-            ],
-          },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("invoice:manage");
 
   const tenantId = ctx.tenant.id;
   const [counterparties, products, quotes, orders, waybills] = await Promise.all([

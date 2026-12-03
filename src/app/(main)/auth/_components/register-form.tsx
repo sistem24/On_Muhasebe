@@ -5,72 +5,70 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Loader2 } from "lucide-react";
-import { Controller, useForm } from "react-hook-form";
+import { Loader2, MailCheck } from "lucide-react";
+import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
 
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
+import { FieldGroup } from "@/components/ui/field";
 import { authClient } from "@/lib/auth-client";
+import { authErrorMessage } from "@/lib/auth-errors";
+
+import { FormTextField } from "./form-text-field";
+import { PENDING_COMPANY_KEY } from "./pending-company";
 
 const formSchema = z
   .object({
-    companyName: z.string().min(2, { message: "Firma adı en az 2 karakter olmalıdır." }),
-    name: z.string().min(2, { message: "Ad soyad en az 2 karakter olmalıdır." }),
+    companyName: z.string().trim().min(2, { message: "Firma adı en az 2 karakter olmalıdır." }),
+    name: z.string().trim().min(2, { message: "Ad soyad en az 2 karakter olmalıdır." }),
     email: z.email({ message: "Geçerli bir e-posta adresi giriniz." }),
-    password: z.string().min(6, { message: "Şifre en az 6 karakter olmalıdır." }),
-    confirmPassword: z.string().min(6, { message: "Şifre tekrarı en az 6 karakter olmalıdır." }),
+    password: z.string().min(8, { message: "Şifre en az 8 karakter olmalıdır." }).max(128),
+    confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Şifreler eşleşmiyor.",
     path: ["confirmPassword"],
   });
 
+type RegisterValues = z.infer<typeof formSchema>;
+
 export function RegisterForm() {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
+  const [pendingVerification, setPendingVerification] = useState<string | null>(null);
 
-  const form = useForm<z.infer<typeof formSchema>>({
+  const form = useForm<RegisterValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      companyName: "",
-      name: "",
-      email: "",
-      password: "",
-      confirmPassword: "",
-    },
+    defaultValues: { companyName: "", name: "", email: "", password: "", confirmPassword: "" },
   });
 
-  async function onSubmit(data: z.infer<typeof formSchema>) {
+  async function onSubmit(data: RegisterValues) {
     setSubmitting(true);
     try {
-      const signUpResult = await authClient.signUp.email({
+      // Firma adı, e-posta doğrulamasından sonra kurulum sihirbazında hazır gelsin.
+      window.localStorage.setItem(PENDING_COMPANY_KEY, data.companyName);
+
+      const signUp = await authClient.signUp.email({
         name: data.name,
         email: data.email,
         password: data.password,
+        callbackURL: "/onboarding",
       });
 
-      if (signUpResult.error) {
-        toast.error(signUpResult.error.message ?? "Kayıt işlemi başarısız oldu.");
+      if (signUp.error) {
+        toast.error(authErrorMessage(signUp.error, "Kayıt işlemi başarısız oldu."));
         return;
       }
 
-      const onboardingRes = await fetch("/api/onboarding/tenant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ companyName: data.companyName }),
-      });
-
-      if (!onboardingRes.ok) {
-        const body = (await onboardingRes.json().catch(() => ({}))) as { error?: string };
-        toast.error(body.error ?? "Firma kurulumu tamamlanamadı.");
+      if (!signUp.data?.token) {
+        // E-posta doğrulaması gerekiyor: oturum doğrulamadan sonra açılır.
+        setPendingVerification(data.email);
         return;
       }
 
-      toast.success("Firma ve yönetici hesabınız oluşturuldu.");
-      router.push("/dashboard/default");
+      router.push("/onboarding");
       router.refresh();
     } catch {
       toast.error("Sunucuya bağlanılamadı. Lütfen tekrar deneyin.");
@@ -79,102 +77,69 @@ export function RegisterForm() {
     }
   }
 
+  if (pendingVerification) {
+    return (
+      <Alert>
+        <MailCheck />
+        <AlertTitle>Son bir adım: e-postanızı doğrulayın</AlertTitle>
+        <AlertDescription>
+          {pendingVerification} adresine bir doğrulama bağlantısı gönderdik. Bağlantıya tıkladığınızda firma kurulumuna
+          yönlendirileceksiniz.
+        </AlertDescription>
+      </Alert>
+    );
+  }
+
   return (
     <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="flex flex-col gap-4">
       <FieldGroup className="gap-3.5">
-        <Controller
+        <FormTextField
           control={form.control}
           name="companyName"
-          render={({ field, fieldState }) => (
-            <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="register-company">Firma / İşletme Adı</FieldLabel>
-              <Input
-                {...field}
-                id="register-company"
-                type="text"
-                placeholder="Örn: Anadolu Makine A.Ş."
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          id="register-company"
+          label="Firma / İşletme Adı"
+          placeholder="Örn: Anadolu Makine A.Ş."
+          autoComplete="organization"
         />
-        <Controller
+        <FormTextField
           control={form.control}
           name="name"
-          render={({ field, fieldState }) => (
-            <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="register-name">Ad Soyad</FieldLabel>
-              <Input
-                {...field}
-                id="register-name"
-                type="text"
-                placeholder="Adınız Soyadınız"
-                autoComplete="name"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          id="register-name"
+          label="Ad Soyad"
+          placeholder="Adınız Soyadınız"
+          autoComplete="name"
         />
-        <Controller
+        <FormTextField
           control={form.control}
           name="email"
-          render={({ field, fieldState }) => (
-            <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="register-email">E-Posta Adresi</FieldLabel>
-              <Input
-                {...field}
-                id="register-email"
-                type="email"
-                placeholder="ornek@firma.com"
-                autoComplete="email"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          id="register-email"
+          label="E-Posta Adresi"
+          type="email"
+          placeholder="ornek@firma.com"
+          autoComplete="email"
         />
-        <Controller
+        <FormTextField
           control={form.control}
           name="password"
-          render={({ field, fieldState }) => (
-            <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="register-password">Şifre</FieldLabel>
-              <Input
-                {...field}
-                id="register-password"
-                type="password"
-                placeholder="••••••••"
-                autoComplete="new-password"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          id="register-password"
+          label="Şifre"
+          type="password"
+          placeholder="En az 8 karakter"
+          autoComplete="new-password"
         />
-        <Controller
+        <FormTextField
           control={form.control}
           name="confirmPassword"
-          render={({ field, fieldState }) => (
-            <Field className="gap-1.5" data-invalid={fieldState.invalid}>
-              <FieldLabel htmlFor="register-confirm-password">Şifre Tekrarı</FieldLabel>
-              <Input
-                {...field}
-                id="register-confirm-password"
-                type="password"
-                placeholder="••••••••"
-                autoComplete="new-password"
-                aria-invalid={fieldState.invalid}
-              />
-              {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
-            </Field>
-          )}
+          id="register-confirm-password"
+          label="Şifre Tekrarı"
+          type="password"
+          placeholder="••••••••"
+          autoComplete="new-password"
         />
       </FieldGroup>
       <Button className="w-full" type="submit" disabled={submitting}>
         {submitting ? <Loader2 className="size-4 animate-spin" /> : null}
-        Firma Oluştur ve Başla
+        Hesap Oluştur
       </Button>
     </form>
   );

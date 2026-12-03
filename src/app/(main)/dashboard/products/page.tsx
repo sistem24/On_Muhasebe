@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { ProductsWorkspace } from "./_components/products-workspace";
 
@@ -13,67 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductsPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <ProductsWorkspace
-        dbReady={false}
-        products={[
-          {
-            id: "p1",
-            code: "STK-101",
-            name: "Endüstriyel Pompa X200",
-            kind: "FINISHED_GOOD",
-            unit: "Adet",
-            purchasePrice: 18500,
-            salePrice: 29000,
-            vatRate: 20,
-            currency: "TRY",
-            stockQuantity: 3,
-            criticalLevel: 5,
-          },
-          {
-            id: "p2",
-            code: "HZM-001",
-            name: "Yıllık Bakım & Kurulum Hizmeti",
-            kind: "SERVICE",
-            unit: "Saat",
-            purchasePrice: 0,
-            salePrice: 2500,
-            vatRate: 20,
-            currency: "TRY",
-            stockQuantity: 0,
-            criticalLevel: 0,
-          },
-        ]}
-        priceHistory={[
-          {
-            id: "ph1",
-            productCode: "STK-101",
-            productName: "Endüstriyel Pompa X200",
-            oldPurchasePrice: 17000,
-            newPurchasePrice: 18500,
-            oldSalePrice: 26500,
-            newSalePrice: 29000,
-            changedBy: "Demo Yönetici",
-            changedAt: "01.12.2026",
-          },
-        ]}
-        movements={[
-          {
-            id: "mv1",
-            productCode: "STK-101",
-            productName: "Endüstriyel Pompa X200",
-            type: "OPENING",
-            quantity: 3,
-            notes: "Açılış stoğu",
-            movementDate: "01.12.2026",
-          },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("product:manage");
 
   const tenantId = ctx.tenant.id;
   const [products, priceHistory, movements] = await Promise.all([

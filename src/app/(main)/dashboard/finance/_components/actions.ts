@@ -160,13 +160,19 @@ export async function createFinancialTxAction(input: z.infer<typeof txSchema>) {
         const cash = await tx.cashRegister.findFirst({ where: { id: cashRegisterId, tenantId: ctx.tenant.id } });
         if (!cash) throw new Error("Kasa bulunamadı.");
         const delta = type === "CASH_IN" ? amount : -amount;
-        await tx.cashRegister.update({ where: { id: cash.id }, data: { balance: { increment: delta } } });
+        await tx.cashRegister.update({
+          where: { id: cash.id, tenantId: ctx.tenant.id },
+          data: { balance: { increment: delta } },
+        });
       } else if (type === "BANK_IN" || type === "BANK_OUT") {
         if (!bankAccountId) throw new Error("Banka hesabı seçimi zorunludur.");
         const bank = await tx.bankAccount.findFirst({ where: { id: bankAccountId, tenantId: ctx.tenant.id } });
         if (!bank) throw new Error("Banka hesabı bulunamadı.");
         const delta = type === "BANK_IN" ? amount : -amount;
-        await tx.bankAccount.update({ where: { id: bank.id }, data: { balance: { increment: delta } } });
+        await tx.bankAccount.update({
+          where: { id: bank.id, tenantId: ctx.tenant.id },
+          data: { balance: { increment: delta } },
+        });
       } else {
         if (!cashRegisterId && !bankAccountId) throw new Error("Kaynak kasa veya banka seçiniz.");
         if (!targetCashRegisterId && !targetBankAccountId) throw new Error("Hedef kasa veya banka seçiniz.");
@@ -176,26 +182,38 @@ export async function createFinancialTxAction(input: z.infer<typeof txSchema>) {
         if (cashRegisterId) {
           const srcCash = await tx.cashRegister.findFirst({ where: { id: cashRegisterId, tenantId: ctx.tenant.id } });
           if (!srcCash) throw new Error("Kaynak kasa bulunamadı.");
-          await tx.cashRegister.update({ where: { id: srcCash.id }, data: { balance: { decrement: amount } } });
+          await tx.cashRegister.update({
+            where: { id: srcCash.id, tenantId: ctx.tenant.id },
+            data: { balance: { decrement: amount } },
+          });
         }
         if (bankAccountId) {
           const srcBank = await tx.bankAccount.findFirst({ where: { id: bankAccountId, tenantId: ctx.tenant.id } });
           if (!srcBank) throw new Error("Kaynak banka bulunamadı.");
-          await tx.bankAccount.update({ where: { id: srcBank.id }, data: { balance: { decrement: amount } } });
+          await tx.bankAccount.update({
+            where: { id: srcBank.id, tenantId: ctx.tenant.id },
+            data: { balance: { decrement: amount } },
+          });
         }
         if (targetCashRegisterId) {
           const dstCash = await tx.cashRegister.findFirst({
             where: { id: targetCashRegisterId, tenantId: ctx.tenant.id },
           });
           if (!dstCash) throw new Error("Hedef kasa bulunamadı.");
-          await tx.cashRegister.update({ where: { id: dstCash.id }, data: { balance: { increment: amount } } });
+          await tx.cashRegister.update({
+            where: { id: dstCash.id, tenantId: ctx.tenant.id },
+            data: { balance: { increment: amount } },
+          });
         }
         if (targetBankAccountId) {
           const dstBank = await tx.bankAccount.findFirst({
             where: { id: targetBankAccountId, tenantId: ctx.tenant.id },
           });
           if (!dstBank) throw new Error("Hedef banka bulunamadı.");
-          await tx.bankAccount.update({ where: { id: dstBank.id }, data: { balance: { increment: amount } } });
+          await tx.bankAccount.update({
+            where: { id: dstBank.id, tenantId: ctx.tenant.id },
+            data: { balance: { increment: amount } },
+          });
         }
       }
 
@@ -248,65 +266,65 @@ export async function reverseFinancialTxAction(txId: string) {
       if (record.type === "CASH_IN" || record.type === "COLLECTION") {
         if (record.cashRegisterId) {
           await tx.cashRegister.update({
-            where: { id: record.cashRegisterId },
+            where: { id: record.cashRegisterId, tenantId: ctx.tenant.id },
             data: { balance: { decrement: amount } },
           });
         }
         if (record.bankAccountId) {
           await tx.bankAccount.update({
-            where: { id: record.bankAccountId },
+            where: { id: record.bankAccountId, tenantId: ctx.tenant.id },
             data: { balance: { decrement: amount } },
           });
         }
       } else if (record.type === "CASH_OUT" || record.type === "PAYMENT" || record.type === "EXPENSE") {
         if (record.cashRegisterId) {
           await tx.cashRegister.update({
-            where: { id: record.cashRegisterId },
+            where: { id: record.cashRegisterId, tenantId: ctx.tenant.id },
             data: { balance: { increment: amount } },
           });
         }
         if (record.bankAccountId) {
           await tx.bankAccount.update({
-            where: { id: record.bankAccountId },
+            where: { id: record.bankAccountId, tenantId: ctx.tenant.id },
             data: { balance: { increment: amount } },
           });
         }
       } else if (record.type === "BANK_IN") {
         if (record.bankAccountId) {
           await tx.bankAccount.update({
-            where: { id: record.bankAccountId },
+            where: { id: record.bankAccountId, tenantId: ctx.tenant.id },
             data: { balance: { decrement: amount } },
           });
         }
       } else if (record.type === "BANK_OUT") {
         if (record.bankAccountId) {
           await tx.bankAccount.update({
-            where: { id: record.bankAccountId },
+            where: { id: record.bankAccountId, tenantId: ctx.tenant.id },
             data: { balance: { increment: amount } },
           });
         }
       } else if (record.type === "TRANSFER") {
         if (record.cashRegisterId) {
           await tx.cashRegister.update({
-            where: { id: record.cashRegisterId },
+            where: { id: record.cashRegisterId, tenantId: ctx.tenant.id },
             data: { balance: { increment: amount } },
           });
         }
         if (record.bankAccountId) {
           await tx.bankAccount.update({
-            where: { id: record.bankAccountId },
+            where: { id: record.bankAccountId, tenantId: ctx.tenant.id },
             data: { balance: { increment: amount } },
           });
         }
         if (record.targetCashRegisterId) {
           await tx.cashRegister.update({
-            where: { id: record.targetCashRegisterId },
+            where: { id: record.targetCashRegisterId, tenantId: ctx.tenant.id },
             data: { balance: { decrement: amount } },
           });
         }
         if (record.targetBankAccountId) {
           await tx.bankAccount.update({
-            where: { id: record.targetBankAccountId },
+            where: { id: record.targetBankAccountId, tenantId: ctx.tenant.id },
             data: { balance: { decrement: amount } },
           });
         }
@@ -316,14 +334,14 @@ export async function reverseFinancialTxAction(txId: string) {
         const balanceReverse = record.type === "COLLECTION" ? amount : record.type === "PAYMENT" ? -amount : 0;
         if (balanceReverse !== 0) {
           await tx.counterparty.update({
-            where: { id: record.counterpartyId },
+            where: { id: record.counterpartyId, tenantId: ctx.tenant.id },
             data: { balance: { increment: balanceReverse } },
           });
         }
       }
 
       await tx.financialTransaction.update({
-        where: { id: record.id },
+        where: { id: record.id, tenantId: ctx.tenant.id },
         data: { isReversed: true },
       });
 
@@ -390,7 +408,7 @@ export async function updateChequeStatusAction(chequeId: string, status: ChequeS
   }
 
   await prisma.$transaction(async (tx) => {
-    await tx.cheque.update({ where: { id: cheque.id }, data: { status } });
+    await tx.cheque.update({ where: { id: cheque.id, tenantId: ctx.tenant.id }, data: { status } });
     await writeAuditLogTx(tx, {
       tenantId: ctx.tenant.id,
       userId: ctx.user.id,
@@ -416,6 +434,13 @@ export async function createExpenseAction(input: z.infer<typeof expenseSchema>) 
   if (data.paymentMethod === "CASH" && !data.cashRegisterId) {
     return { ok: false as const, error: "Nakit gider için kasa seçimi zorunludur." };
   }
+  const category = await prisma.expenseCategory.findFirst({
+    where: { id: data.categoryId, tenantId: ctx.tenant.id },
+    select: { id: true },
+  });
+  if (!category) {
+    return { ok: false as const, error: "Gider kategorisi bulunamadı." };
+  }
   if (data.paymentMethod !== "CASH" && !data.bankAccountId) {
     return { ok: false as const, error: "Banka/Kart gideri için banka hesabı seçimi zorunludur." };
   }
@@ -438,12 +463,12 @@ export async function createExpenseAction(input: z.infer<typeof expenseSchema>) 
 
     if (data.paymentMethod === "CASH" && data.cashRegisterId) {
       await tx.cashRegister.update({
-        where: { id: data.cashRegisterId },
+        where: { id: data.cashRegisterId, tenantId: ctx.tenant.id },
         data: { balance: { decrement: data.amount } },
       });
     } else if (data.bankAccountId) {
       await tx.bankAccount.update({
-        where: { id: data.bankAccountId },
+        where: { id: data.bankAccountId, tenantId: ctx.tenant.id },
         data: { balance: { decrement: data.amount } },
       });
     }

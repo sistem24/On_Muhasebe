@@ -60,7 +60,12 @@ export function NavMain({ items, hiddenModules = [] }: NavMainProps) {
   const visibleGroups = items
     .map((group) => ({
       ...group,
-      items: group.items.filter((item) => !hiddenModules.includes(item.id)),
+      items: group.items
+        .filter((item) => !hiddenModules.includes(item.id))
+        .map((item) =>
+          item.subItems ? { ...item, subItems: item.subItems.filter((sub) => !hiddenModules.includes(sub.id)) } : item,
+        )
+        .filter((item) => !item.subItems || item.subItems.length > 0),
     }))
     .filter((group) => group.items.length > 0);
 

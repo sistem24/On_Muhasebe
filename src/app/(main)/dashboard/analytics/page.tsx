@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { ReportsCenterView } from "./_components/reports-center-view";
 
@@ -15,52 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function AnalyticsPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <ReportsCenterView
-        data={{
-          dbReady: false,
-          stockValuation: 218000,
-          productionTotalCost: 33150,
-          payrollTotal: 58000,
-          monthlyProfit: [
-            { month: "Oca", revenue: 64000, cogs: 36000, expenses: 14000, netProfit: 14000 },
-            { month: "Şub", revenue: 72000, cogs: 41000, expenses: 15000, netProfit: 16000 },
-            { month: "Mar", revenue: 85000, cogs: 46000, expenses: 15500, netProfit: 23500 },
-            { month: "Nis", revenue: 91000, cogs: 49000, expenses: 16000, netProfit: 26000 },
-            { month: "May", revenue: 88000, cogs: 48000, expenses: 15800, netProfit: 24200 },
-            { month: "Haz", revenue: 96000, cogs: 51000, expenses: 16200, netProfit: 28800 },
-          ],
-          distributions: [
-            { category: "Satış Faturaları", count: 18, totalAmount: 485000 },
-            { category: "Alış Faturaları", count: 11, totalAmount: 262000 },
-            { category: "Cari Tahsilatlar", count: 14, totalAmount: 342000 },
-            { category: "Şirket Giderleri", count: 9, totalAmount: 48500 },
-          ],
-          operations: [
-            {
-              id: "op1",
-              date: "03.12.2026",
-              module: "Fatura",
-              reference: "FTR-2026-001",
-              description: "Anadolu Makine Ltd. — Satış Faturası",
-              amount: 145000,
-            },
-            {
-              id: "op2",
-              date: "02.12.2026",
-              module: "Personel",
-              reference: "SALARY",
-              description: "Deniz Yılmaz maaş ödemesi",
-              amount: -58000,
-            },
-          ],
-        }}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("report:read");
 
   const tenantId = ctx.tenant.id;
   const [invoices, expenses, products, productionOrders, employeePayments, txs] = await Promise.all([

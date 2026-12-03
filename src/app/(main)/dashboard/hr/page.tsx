@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
-import { AttendanceStatus, EmployeePaymentType, LeaveType } from "@/generated/prisma/client";
+import { LeaveType } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { HrWorkspace } from "./_components/hr-workspace";
 
@@ -24,64 +24,7 @@ function calcEntitledDays(hireDate: Date): number {
 }
 
 export default async function HrPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    const todayIso = new Date().toISOString().slice(0, 10);
-    const todayDay = Number(todayIso.slice(8, 10));
-    return (
-      <HrWorkspace
-        dbReady={false}
-        employees={[
-          {
-            id: "e1",
-            fullName: "Deniz Yılmaz",
-            title: "Üretim Müdürü",
-            hireDate: "15.03.2022",
-            netSalary: 58000,
-            entitledDays: 14,
-            carryOverDays: 3,
-            usedAnnualDays: 4,
-            remainingLeaveDays: 13,
-          },
-        ]}
-        payments={[
-          {
-            id: "pay1",
-            employeeName: "Deniz Yılmaz",
-            type: EmployeePaymentType.SALARY,
-            amount: 58000,
-            paymentDate: "01.12.2026",
-            method: "EFT_WIRE",
-          },
-        ]}
-        attendance={[
-          {
-            id: "att1",
-            employeeId: "e1",
-            employeeName: "Deniz Yılmaz",
-            isoDate: todayIso,
-            dayOfMonth: todayDay,
-            status: AttendanceStatus.WORKED,
-            workedHours: 8,
-            overtimeHours: 1.5,
-          },
-        ]}
-        leaves={[
-          {
-            id: "lv1",
-            employeeName: "Deniz Yılmaz",
-            leaveType: LeaveType.ANNUAL,
-            startDate: "10.08.2026",
-            endDate: "14.08.2026",
-            daysCount: 4,
-          },
-        ]}
-        cashRegisters={[{ id: "c1", name: "Merkez TL Kasası" }]}
-        bankAccounts={[{ id: "b1", bankName: "Örnek İş Bankası" }]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("hr:manage");
 
   const tenantId = ctx.tenant.id;
   const [employees, payments, attendance, leaves, cashRegisters, bankAccounts] = await Promise.all([

@@ -2,9 +2,9 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
-import { type RoleOption, type TenantUserRow, TenantUsersView } from "./_components/tenant-users-view";
+import { type TenantUserRow, TenantUsersView } from "./_components/tenant-users-view";
 
 export const metadata: Metadata = {
   title: `Kullanıcı Yönetimi | ${APP_CONFIG.name}`,
@@ -15,31 +15,12 @@ export const metadata: Metadata = {
 };
 
 export default async function UsersPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant || !ctx.user) {
-    const previewUsers: TenantUserRow[] = [
-      {
-        id: "preview-user",
-        name: "Demo Yönetici",
-        email: "info@demokobi.com.tr",
-        roleId: "preview-admin",
-        roleName: "Firma Yöneticisi",
-        isActive: true,
-        createdAt: "03.12.2026",
-      },
-    ];
-    const previewRoles: RoleOption[] = [
-      { id: "preview-admin", name: "Firma Yöneticisi" },
-      { id: "preview-accountant", name: "Ön Muhasebe Uzmanı" },
-    ];
-    return <TenantUsersView users={previewUsers} roles={previewRoles} currentUserId="preview-user" dbReady={false} />;
-  }
+  const ctx = await requireTenantContext("settings:manage");
 
   const [dbUsers, dbRoles] = await Promise.all([
     prisma.user.findMany({
       where: { tenantId: ctx.tenant.id },
-      include: { role: { select: { name: true } } },
+      include: { role: { select: { name: true } }, _count: { select: { accounts: true } } },
       orderBy: { createdAt: "asc" },
     }),
     prisma.role.findMany({
@@ -56,8 +37,9 @@ export default async function UsersPage() {
     roleId: u.roleId,
     roleName: u.role?.name ?? "Atanmamış",
     isActive: u.isActive,
+    pendingInvite: u._count.accounts === 0,
     createdAt: new Intl.DateTimeFormat("tr-TR", { dateStyle: "short" }).format(u.createdAt),
   }));
 
-  return <TenantUsersView users={rows} roles={dbRoles} currentUserId={ctx.user.id} dbReady />;
+  return <TenantUsersView users={rows} roles={dbRoles} currentUserId={ctx.user.id} />;
 }

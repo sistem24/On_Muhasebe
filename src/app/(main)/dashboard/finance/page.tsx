@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
-import { ChequeStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { FinanceWorkspace } from "./_components/finance-workspace";
 
@@ -16,86 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FinancePage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <FinanceWorkspace
-        dbReady={false}
-        cashRegisters={[{ id: "c1", name: "Merkez TL Kasası", currency: "TRY", balance: 48500 }]}
-        bankAccounts={[
-          {
-            id: "b1",
-            bankName: "Örnek İş Bankası",
-            branch: "Kadıköy",
-            iban: "TR1200064...",
-            currency: "TRY",
-            balance: 285400,
-          },
-        ]}
-        transactions={[
-          {
-            id: "tx1",
-            type: "CASH_IN",
-            method: "CASH",
-            amount: 15000,
-            currency: "TRY",
-            accountLabel: "Merkez TL Kasası",
-            description: "Örnek nakit tahsilat",
-            transactionDate: "03.12.2026",
-            isReversed: false,
-          },
-        ]}
-        cheques={[
-          {
-            id: "ch1",
-            direction: "PORTFOLIO",
-            chequeNumber: "ÇK-2026-019",
-            bankName: "Garanti BBVA",
-            dueDate: "28.12.2026",
-            amount: 42000,
-            currency: "TRY",
-            status: ChequeStatus.IN_PORTFOLIO,
-            counterpartyName: "Anadolu Makine Ltd.",
-          },
-        ]}
-        expenses={[
-          {
-            id: "ex1",
-            categoryName: "Kira",
-            title: "Aralık Ofis Kirası",
-            amount: 24000,
-            currency: "TRY",
-            expenseDate: "01.12.2026",
-            paymentMethod: "EFT_WIRE",
-          },
-        ]}
-        expenseCategories={[
-          { id: "cat1", name: "Kira" },
-          { id: "cat2", name: "İletişim & İnternet" },
-        ]}
-        counterparties={[{ id: "cp1", name: "Anadolu Makine Ltd." }]}
-        rates={[
-          {
-            id: "r1",
-            currencyCode: "USD",
-            buyingRate: 34.82,
-            sellingRate: 34.91,
-            effectiveDate: "03.12.2026",
-            source: "TCMB",
-          },
-          {
-            id: "r2",
-            currencyCode: "EUR",
-            buyingRate: 36.74,
-            sellingRate: 36.85,
-            effectiveDate: "03.12.2026",
-            source: "TCMB",
-          },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("finance:manage");
 
   const tenantId = ctx.tenant.id;
   const [cashRegisters, bankAccounts, transactions, cheques, expenses, expenseCategories, counterparties, rates] =

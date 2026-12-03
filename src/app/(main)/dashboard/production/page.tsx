@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { ProductionWorkspace } from "./_components/production-workspace";
 
@@ -13,65 +13,7 @@ export const metadata: Metadata = {
 };
 
 export default async function ProductionPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <ProductionWorkspace
-        dbReady={false}
-        products={[
-          {
-            id: "p1",
-            code: "MAM-200",
-            name: "Endüstriyel Pompa X200",
-            kind: "FINISHED_GOOD",
-            unit: "Adet",
-            stockQuantity: 3,
-            purchasePrice: 18500,
-          },
-          {
-            id: "m1",
-            code: "HAM-01",
-            name: "Paslanmaz Gövde",
-            kind: "RAW_MATERIAL",
-            unit: "Adet",
-            stockQuantity: 25,
-            purchasePrice: 6500,
-          },
-        ]}
-        recipes={[
-          {
-            id: "bom1",
-            name: "X200 Standart Montaj Reçetesi",
-            productId: "p1",
-            productName: "Endüstriyel Pompa X200",
-            productUnit: "Adet",
-            scrapRate: 2,
-            items: [
-              {
-                materialId: "m1",
-                materialName: "Paslanmaz Gövde",
-                materialUnit: "Adet",
-                quantityPerUnit: 1,
-                availableStock: 25,
-                unitCost: 6500,
-              },
-            ],
-          },
-        ]}
-        orders={[
-          {
-            id: "po1",
-            recipeName: "X200 Standart Montaj Reçetesi",
-            productName: "Endüstriyel Pompa X200",
-            producedQty: 5,
-            totalMaterialCost: 33150,
-            producedAt: "02.12.2026",
-          },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("production:manage");
 
   const tenantId = ctx.tenant.id;
   const [products, recipes, orders] = await Promise.all([

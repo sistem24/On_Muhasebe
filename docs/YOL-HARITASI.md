@@ -76,14 +76,33 @@ Karar: **Şablona sadık ölçek** (Studio Admin): sayfa başlığı 30px/400, b
 - Not: `src/components/ui` içindeki shadcn varsayılan boyutları (ör. `CardTitle` 16px) değiştirilmedi; varsayılan ölçekte rollerle birebir aynı.
 - Faz 3'e kalan: `profile` ekranı hâlâ şablonun İngilizce mock verisi; `invoice-paper` basılı kağıt olduğu için bilinçli istisna.
 
-### FAZ 2 — Tenant çekirdeği: kimlik, yetki, izolasyon (≈3–4 gün)
-- [ ] `proxy.ts` aktif: `/dashboard/*` ve `/admin/*` için oturum kontrolü, host tabanlı yönlendirme
-- [ ] Better Auth: e-posta doğrulama, şifre sıfırlama, kullanıcı davet akışı (davet e-postası → şifre belirleme), oturum açma hız sınırlama
-- [ ] Kayıt → **Firma oluşturma sihirbazı** (unvan, VKN/TCKN, vergi dairesi, adres, para birimi, logo) → varsayılan roller/izinler/kasa/gider kategorileri (`tenant-provisioning.ts`)
-- [ ] Prisma extension ile `tenantId` zorunlu filtre; her server action başında `requireTenantContext(izin)`
-- [ ] Tüm yazma işlemlerinde `AuditLog`
-- [ ] Hata/boş/yükleniyor durumları için ortak `error.tsx`, `loading.tsx`, `not-found.tsx` (dashboard düzeyi)
-- [ ] Sahte veri fallback’lerinin tamamen kaldırılması (DB yoksa hata ekranı)
+### FAZ 2 — Tenant çekirdeği: kimlik, yetki, izolasyon ✅ (2026-12-04)
+**Kapatılan güvenlik açıkları**
+- [x] **Firma ele geçirme:** Kayıt isteğine `tenantId`/`roleId` yazılabiliyordu → Better Auth alanları `input: false` (istek `FIELD_NOT_ALLOWED` ile reddediliyor, test edildi)
+- [x] **Firmalar arası IDOR:** Gider/maaş ödemesi başka firmanın kasa/banka bakiyesini değiştirebiliyordu; 47 id-bazlı güncelleme `tenantId` ile kapsandı; gider kategorisi sahipliği doğrulanıyor
+- [x] **Açık e-posta aktarıcısı:** `/api/email/send-document` oturumsuz e-posta gönderiyordu → oturum + `report:read`, HTML kaçışlama, boyut sınırları
+- [x] `/api/exports` oturumsuz çalışıyordu → oturum + izin; indirme adları başlık enjeksiyonuna karşı temizleniyor
+- [x] AI asistan LLM'in ürettiği SQL'i çalıştırıyordu (`OR 1=1` ile izolasyon aşılabilirdi) → yalnız hazır, firma filtreli sorgu kataloğu; salt-okunur + 5 sn zaman aşımı; istek başına açılan pg havuzu kaldırıldı
+- [x] Tercih çerezi action'ları her çerezi yazabiliyordu → yalnız tercih anahtarları
+**Kalıcı korumalar**
+- [x] Prisma çalışma zamanı koruması (`src/lib/prisma.ts`): tenant modelinde `tenantId`'siz sorgu/oluşturma `TenantScopeError` fırlatır (transaction içinde de); `prismaUnscoped` yalnız auth/provisioning
+- [x] Statik tarama `npm run check:tenant` (CI'da)
+- [x] `src/proxy.ts`: `/dashboard`, `/onboarding`, `/admin` için oturum çerezi kontrolü + `?next=` (open-redirect korumalı)
+- [x] Sayfalardaki tüm önizleme/sahte veri dalları kaldırıldı; her sayfa `requireTenantContext(<izin>)`; API'ler `requireApiTenantContext`
+- [x] Menü, kullanıcının rol izinlerine göre süzülüyor; yetkisiz adres → `/unauthorized`, API → 403
+- [x] Pasifleştirilen kullanıcının oturumları silinir ve yeni oturum açamaz
+**Akışlar**
+- [x] Kayıt → (prod'da e-posta doğrulama) → `/onboarding` firma sihirbazı (unvan, vergi dairesi, VKN/TCKN doğrulaması, telefon, e-posta, adres, para birimi) → panel
+- [x] Yeni firmada hazır roller: Firma Yöneticisi, Muhasebe Personeli, Görüntüleyici; eşzamanlı çift kurulum engelli
+- [x] Şifremi unuttum / şifre belirleme (hesap varlığını sızdırmaz), kullanıcı daveti + "Davet bekliyor" + yeniden gönder
+- [x] Better Auth hız sınırları (giriş 5/dk, kayıt, sıfırlama), şifre ≥ 8, Türkçe hata mesajları, şifre sıfırlamada tüm oturumlar kapanır
+- [x] `error.tsx` (dashboard + üst seviye, DB erişilemezse açık hata ekranı), `loading.tsx` iskeleti
+- [x] Uçtan uca test edildi (yerel): proxy yönlendirme, kayıt→sihirbaz→panel, davet→şifre→giriş, rol menüsü, yetkisiz sayfa/API; test verileri silindi
+**Sonraki fazlara notlar**
+- Faz 3: iş alanı bileşenlerindeki artık hep `true` gelen `dbReady` prop'ları ve "Önizleme Modu" dalları modül modül temizlenecek; tüm `create` çağrılarında istemciden gelen yabancı anahtarlar (cari, ürün, kasa…) firma kapsamında doğrulanacak; panel kısayol düğmeleri izne göre gizlenecek
+- Faz 5: SMTP/Resend production'da zorunlu (doğrulama ve davet); Nginx `X-Forwarded-For` iletmeli (hız sınırı IP'si); PM2 tek süreç (hız sınırı bellekte)
+- AI serbest sorgu ancak PostgreSQL RLS kurulduktan sonra yeniden açılabilir
+- Yerel not: `.env` içindeki `BETTER_AUTH_URL`/`NEXT_PUBLIC_APP_URL` dev sunucusunun portuyla aynı olmalı (e-posta bağlantıları bu adresle üretilir)
 
 ### FAZ 3 — Tenant modülleri: ön muhasebe işlevselliği (≈2–3 hafta)
 Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama · izin kontrolü · boş/yükleniyor/hata durumları · arama/filtre/sayfalama · Excel/PDF dışa aktarım · mobil uyum · Türkçe sayı/tarih biçimi · audit log.

@@ -12,7 +12,7 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
         <div className="bg-primary relative order-2 hidden h-full rounded-3xl lg:flex">
           <div className="text-primary-foreground absolute top-10 space-y-1 px-10">
             <Command className="size-10" />
-            <h1 className="text-section-title">{APP_CONFIG.name}</h1>
+            <p className="text-section-title">{APP_CONFIG.name}</p>
             <p className="text-body opacity-90">Ön Muhasebe, Üretim, İK ve Varlık Yönetimi.</p>
           </div>
 

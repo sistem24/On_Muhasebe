@@ -160,7 +160,7 @@ export async function updateQuoteDecisionAction(quoteId: string, decision: "APPR
 
   await prisma.$transaction(async (tx) => {
     await tx.quote.update({
-      where: { id: quote.id },
+      where: { id: quote.id, tenantId: ctx.tenant.id },
       data: {
         status: decision === "APPROVED" ? QuoteStatus.APPROVED : QuoteStatus.REJECTED,
         rejectionReason: decision === "REJECTED" ? reason?.trim() : null,
@@ -225,7 +225,7 @@ export async function convertQuoteToInvoiceAction(quoteId: string) {
         if (item.product.kind === "SERVICE") continue;
         const qty = Number(item.quantity);
         await tx.product.update({
-          where: { id: item.productId },
+          where: { id: item.productId, tenantId: ctx.tenant.id },
           data: { stockQuantity: { decrement: qty } },
         });
         await tx.stockMovement.create({
@@ -243,12 +243,12 @@ export async function convertQuoteToInvoiceAction(quoteId: string) {
       }
 
       await tx.counterparty.update({
-        where: { id: quote.counterpartyId },
+        where: { id: quote.counterpartyId, tenantId: ctx.tenant.id },
         data: { balance: { increment: Number(quote.totalAmount) } },
       });
 
       await tx.quote.update({
-        where: { id: quote.id },
+        where: { id: quote.id, tenantId: ctx.tenant.id },
         data: { status: QuoteStatus.CONVERTED },
       });
 
@@ -360,7 +360,7 @@ export async function createWaybillAction(input: z.infer<typeof waybillSchema>) 
       if (product.kind !== "SERVICE") {
         const stockDelta = d.direction === "SALES" ? -d.shippedQty : d.shippedQty;
         await tx.product.update({
-          where: { id: product.id },
+          where: { id: product.id, tenantId: ctx.tenant.id },
           data: { stockQuantity: { increment: stockDelta } },
         });
         await tx.stockMovement.create({
@@ -379,7 +379,7 @@ export async function createWaybillAction(input: z.infer<typeof waybillSchema>) 
 
       if (d.orderId) {
         await tx.order.update({
-          where: { id: d.orderId },
+          where: { id: d.orderId, tenantId: ctx.tenant.id },
           data: { status: OrderStatus.COMPLETED },
         });
       }
@@ -496,7 +496,7 @@ export async function invoiceWaybillPartialAction(input: z.infer<typeof partialI
 
       const balanceDelta = waybill.direction === "SALES" ? grandTotal : -grandTotal;
       await tx.counterparty.update({
-        where: { id: waybill.counterpartyId },
+        where: { id: waybill.counterpartyId, tenantId: ctx.tenant.id },
         data: { balance: { increment: balanceDelta } },
       });
 
@@ -510,7 +510,7 @@ export async function invoiceWaybillPartialAction(input: z.infer<typeof partialI
           : WaybillStatus.PENDING;
 
       await tx.waybill.update({
-        where: { id: waybill.id },
+        where: { id: waybill.id, tenantId: ctx.tenant.id },
         data: { status: nextStatus },
       });
 

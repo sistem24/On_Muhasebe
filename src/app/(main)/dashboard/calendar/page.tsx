@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { WorkCalendarWorkspace } from "./_components/work-calendar-workspace";
 
@@ -15,26 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function CalendarPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <WorkCalendarWorkspace
-        dbReady={false}
-        schedule={{
-          workDays: ["MON", "TUE", "WED", "THU", "FRI"],
-          dailyHours: 8,
-          breakMinutes: 60,
-          overtimeMultiplier: 1.5,
-        }}
-        holidays={[
-          { id: "h1", date: "01.01.2026", name: "Yılbaşı", isFullDay: true },
-          { id: "h2", date: "23.04.2026", name: "Ulusal Egemenlik ve Çocuk Bayramı", isFullDay: true },
-          { id: "h3", date: "29.10.2026", name: "Cumhuriyet Bayramı", isFullDay: true },
-        ]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("hr:manage");
 
   const tenantId = ctx.tenant.id;
   const [config, holidays] = await Promise.all([

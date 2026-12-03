@@ -129,7 +129,7 @@ export async function createInvoiceAction(input: z.infer<typeof invoiceSchema>) 
         if (product.kind === "SERVICE") continue;
         const delta = isStockOut ? -item.quantity : item.quantity;
         await tx.product.update({
-          where: { id: product.id },
+          where: { id: product.id, tenantId: ctx.tenant.id },
           data: { stockQuantity: { increment: delta } },
         });
         await tx.stockMovement.create({
@@ -149,7 +149,7 @@ export async function createInvoiceAction(input: z.infer<typeof invoiceSchema>) 
 
       const counterpartyDelta = data.type === "SALES" || data.type === "PURCHASE_RETURN" ? grandTotal : -grandTotal;
       await tx.counterparty.update({
-        where: { id: counterparty.id },
+        where: { id: counterparty.id, tenantId: ctx.tenant.id },
         data: { balance: { increment: counterpartyDelta } },
       });
 

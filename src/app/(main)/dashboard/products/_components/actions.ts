@@ -119,7 +119,7 @@ export async function updateProductPriceAction(input: z.infer<typeof updatePrice
       });
 
       await tx.product.update({
-        where: { id: existing.id },
+        where: { id: existing.id, tenantId: ctx.tenant.id },
         data: {
           purchasePrice: parsed.data.purchasePrice,
           salePrice: parsed.data.salePrice,
@@ -162,7 +162,7 @@ export async function recordStockCountAction(input: z.infer<typeof countAdjustSc
       const diff = parsed.data.countedQty - current;
 
       await tx.product.update({
-        where: { id: product.id },
+        where: { id: product.id, tenantId: ctx.tenant.id },
         data: { stockQuantity: parsed.data.countedQty },
       });
 

@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
-import { AssetAssignmentAction, AssetStatus } from "@/generated/prisma/client";
+import { AssetStatus } from "@/generated/prisma/client";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { AssetsWorkspace } from "./_components/assets-workspace";
 
@@ -27,62 +27,7 @@ function getUpcomingAlerts(v: {
 }
 
 export default async function AssetsPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <AssetsWorkspace
-        dbReady={false}
-        vehicles={[
-          {
-            id: "v1",
-            plate: "34 KOB 2026",
-            brandModel: "Ford Transit Custom",
-            currentKm: 48200,
-            trafficInsuranceDue: "18.12.2026",
-            kaskoDue: "20.05.2027",
-            inspectionDue: "12.08.2027",
-            upcomingAlerts: ["Trafik Sigortası"],
-          },
-        ]}
-        maintenances={[
-          {
-            id: "m1",
-            plate: "34 KOB 2026",
-            maintenanceDate: "15.11.2026",
-            kmAtService: 45000,
-            cost: 8400,
-            serviceProvider: "Yetkili Servis",
-            description: "Periyodik 45.000 km bakımı",
-          },
-        ]}
-        assets={[
-          {
-            id: "a1",
-            code: "DMB-101",
-            name: "ThinkPad X1 Carbon",
-            category: "Bilgisayar & BT",
-            serialNumber: "SN-998811",
-            purchasePrice: 54000,
-            status: AssetStatus.ASSIGNED,
-            currentHolder: "Deniz Yılmaz",
-          },
-        ]}
-        assignmentLogs={[
-          {
-            id: "al1",
-            assetCode: "DMB-101",
-            assetName: "ThinkPad X1 Carbon",
-            action: AssetAssignmentAction.ASSIGN,
-            employeeName: "Deniz Yılmaz",
-            actionDate: "01.12.2026",
-            notes: "İşe giriş zimmeti",
-          },
-        ]}
-        employees={[{ id: "e1", fullName: "Deniz Yılmaz" }]}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("asset:manage");
 
   const tenantId = ctx.tenant.id;
   const [vehicles, maintenances, assets, assignments, employees] = await Promise.all([

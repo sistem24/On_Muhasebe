@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
-import { getSessionContext } from "@/lib/tenant-context";
+import { requireTenantContext } from "@/lib/tenant-context";
 
 import { DashboardOverview } from "./_components/dashboard-overview";
 
@@ -15,42 +15,7 @@ export const metadata: Metadata = {
 };
 
 export default async function DashboardDefaultPage() {
-  const ctx = await getSessionContext();
-
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant) {
-    return (
-      <DashboardOverview
-        data={{
-          dbReady: false,
-          totalSales: 485000,
-          totalPurchases: 262000,
-          totalCollections: 342000,
-          totalPayments: 198000,
-          totalCashAndBank: 333900,
-          totalExpenses: 48500,
-          counts: { counterparties: 24, products: 68, employees: 12 },
-          criticalProducts: [
-            {
-              id: "p1",
-              code: "STK-101",
-              name: "Endüstriyel Pompa X200",
-              stockQuantity: 3,
-              criticalLevel: 5,
-              unit: "Adet",
-            },
-          ],
-          monthlyComparison: [
-            { month: "Tem", satis: 62000, alis: 38000 },
-            { month: "Ağu", satis: 74000, alis: 42000 },
-            { month: "Eyl", satis: 81000, alis: 47000 },
-            { month: "Eki", satis: 88000, alis: 45000 },
-            { month: "Kas", satis: 95000, alis: 51000 },
-            { month: "Ara", satis: 85000, alis: 39000 },
-          ],
-        }}
-      />
-    );
-  }
+  const ctx = await requireTenantContext("dashboard:read");
 
   const tenantId = ctx.tenant.id;
   const [invoices, txs, cash, bank, expenses, products, counterpartyCount, employeeCount] = await Promise.all([

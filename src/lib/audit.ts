@@ -1,5 +1,5 @@
 import type { AuditAction, Prisma } from "@/generated/prisma/client";
-import { prisma } from "@/lib/prisma";
+import { prisma, type ScopedTransactionClient } from "@/lib/prisma";
 
 export interface AuditLogInput {
   tenantId: string;
@@ -25,7 +25,7 @@ export async function writeAuditLog(input: AuditLogInput): Promise<void> {
   });
 }
 
-export async function writeAuditLogTx(tx: Prisma.TransactionClient, input: AuditLogInput): Promise<void> {
+export async function writeAuditLogTx(tx: ScopedTransactionClient, input: AuditLogInput): Promise<void> {
   await tx.auditLog.create({
     data: {
       tenantId: input.tenantId,

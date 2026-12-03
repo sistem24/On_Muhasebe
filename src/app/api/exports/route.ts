@@ -5,7 +5,7 @@ import { z } from "zod";
 import { generateExcelBuffer } from "@/lib/exports/excel-generator";
 import { generateTablePdfBuffer } from "@/lib/exports/pdf-generator";
 import { generateExecutivePptxBuffer } from "@/lib/exports/pptx-generator";
-import { getSessionContext } from "@/lib/tenant-context";
+import { attachmentDisposition, requireApiTenantContext } from "@/lib/tenant-context";
 
 const tableBaseSchema = z.object({
   title: z.string().min(1),
@@ -52,11 +52,12 @@ const pptxExportSchema = z.object({
 const exportSchema = z.discriminatedUnion("format", [pdfExportSchema, xlsxExportSchema, pptxExportSchema]);
 
 export async function POST(req: Request) {
-  try {
-    const ctx = await getSessionContext();
-    const companyName = ctx.tenant?.name ?? "Demo KOBİ A.Ş.";
-    const defaultTheme = ctx.tenant?.defaultTheme ?? "bst-fusion";
+  const guard = await requireApiTenantContext("report:read");
+  if (!guard.ok) return guard.response;
+  const companyName = guard.ctx.tenant.name;
+  const defaultTheme = guard.ctx.tenant.defaultTheme;
 
+  try {
     const json = (await req.json()) as unknown;
     const parsed = exportSchema.safeParse(json);
     if (!parsed.success) {
@@ -83,7 +84,7 @@ export async function POST(req: Request) {
         status: 200,
         headers: {
           "Content-Type": "application/pdf",
-          "Content-Disposition": `attachment; filename="${payload.fileName ?? "rapor"}.pdf"`,
+          "Content-Disposition": attachmentDisposition(payload.fileName, "pdf"),
         },
       });
     }
@@ -102,7 +103,7 @@ export async function POST(req: Request) {
         status: 200,
         headers: {
           "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          "Content-Disposition": `attachment; filename="${payload.fileName ?? "rapor"}.xlsx"`,
+          "Content-Disposition": attachmentDisposition(payload.fileName, "xlsx"),
         },
       });
     }
@@ -119,7 +120,7 @@ export async function POST(req: Request) {
       status: 200,
       headers: {
         "Content-Type": "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-        "Content-Disposition": `attachment; filename="firmanin-nabzi-sunum.pptx"`,
+        "Content-Disposition": attachmentDisposition("firmanin-nabzi-sunum", "pptx"),
       },
     });
   } catch (error) {

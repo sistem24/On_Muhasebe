@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { NextResponse } from "next/server";
 
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -36,8 +37,9 @@ export interface TenantSessionContext {
 }
 
 export async function getSessionContext(): Promise<TenantSessionContext> {
+  // try dışında: Next'in dinamik render sinyali (headers) yutulup "veritabanı hatası" sanılmasın.
+  const requestHeaders = await headers();
   try {
-    const requestHeaders = await headers();
     const session = await auth.api.getSession({ headers: requestHeaders });
 
     if (!session?.user) {
@@ -50,6 +52,7 @@ export async function getSessionContext(): Promise<TenantSessionContext> {
       };
     }
 
+    // tenant-scope-scan: ok — firma bu sorgudan öğrenilir; oturum kullanıcısının kendi kaydı.
     const dbUser = await prisma.user.findUnique({
       where: { id: session.user.id },
       include: {
@@ -148,4 +151,43 @@ export async function requireTenantContext(requiredPermission?: PermissionCode):
     tenant: ctx.tenant,
     permissions: ctx.permissions,
   };
+}
+
+export type ApiTenantContext = Awaited<ReturnType<typeof requireTenantContext>>;
+
+/**
+ * Route handler'lar için: yönlendirme yerine JSON hata yanıtı döner.
+ * Kullanım: `const auth = await requireApiTenantContext("report:read"); if (!auth.ok) return auth.response;`
+ */
+export async function requireApiTenantContext(
+  requiredPermission?: PermissionCode,
+): Promise<{ ok: true; ctx: ApiTenantContext } | { ok: false; response: NextResponse }> {
+  const ctx = await getSessionContext();
+
+  if (!ctx.dbReady) {
+    return { ok: false, response: NextResponse.json({ error: "Veritabanına ulaşılamadı." }, { status: 503 }) };
+  }
+  if (!ctx.authenticated || !ctx.user || !ctx.tenant) {
+    return { ok: false, response: NextResponse.json({ error: "Oturum bulunamadı." }, { status: 401 }) };
+  }
+  if (requiredPermission && !hasPermission(ctx.permissions, requiredPermission)) {
+    return { ok: false, response: NextResponse.json({ error: "Bu işlem için yetkiniz yok." }, { status: 403 }) };
+  }
+
+  return { ok: true, ctx: { user: ctx.user, tenant: ctx.tenant, permissions: ctx.permissions } };
+}
+
+/** Content-Disposition başlığı için güvenli dosya adı (başlık enjeksiyonu ve Türkçe karakter desteği). */
+export function attachmentDisposition(baseName: string | undefined, extension: string, fallback = "rapor"): string {
+  const name =
+    (baseName ?? fallback)
+      .replace(/[\r\n"\\/]/g, "")
+      .trim()
+      .slice(0, 120) || fallback;
+  const ascii =
+    name
+      .normalize("NFKD")
+      .replace(/[^\x20-\x7e]/g, "")
+      .replace(/\s+/g, "-") || fallback;
+  return `attachment; filename="${ascii}.${extension}"; filename*=UTF-8''${encodeURIComponent(`${name}.${extension}`)}`;
 }

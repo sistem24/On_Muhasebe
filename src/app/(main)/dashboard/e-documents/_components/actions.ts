@@ -47,7 +47,7 @@ export async function saveEIntegratorConfigAction(input: z.infer<typeof configSc
     const existing = await tx.eIntegratorConfig.findFirst({ where: { tenantId: ctx.tenant.id } });
     if (existing) {
       await tx.eIntegratorConfig.update({
-        where: { id: existing.id },
+        where: { id: existing.id, tenantId: ctx.tenant.id },
         data: {
           provider: d.provider.trim(),
           environment: d.environment as EIntegratorEnv,

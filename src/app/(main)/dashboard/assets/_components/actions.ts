@@ -109,7 +109,7 @@ export async function recordVehicleMaintenanceAction(input: z.infer<typeof maint
 
       if (d.kmAtService > vehicle.currentKm) {
         await tx.vehicle.update({
-          where: { id: vehicle.id },
+          where: { id: vehicle.id, tenantId: ctx.tenant.id },
           data: { currentKm: d.kmAtService },
         });
       }
@@ -194,7 +194,7 @@ export async function executeAssetAssignmentAction(input: z.infer<typeof assignm
       if (!asset) throw new Error("Demirbaş bulunamadı.");
 
       await tx.asset.update({
-        where: { id: asset.id },
+        where: { id: asset.id, tenantId: ctx.tenant.id },
         data: { status: statusMap[d.action as AssetAssignmentAction] },
       });
 

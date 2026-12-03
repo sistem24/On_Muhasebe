@@ -30,3 +30,20 @@ const NAVBAR_STYLE_OPTIONS = [
 ] as const;
 export const NAVBAR_STYLE_VALUES = NAVBAR_STYLE_OPTIONS.map((v) => v.value);
 export type NavbarStyle = (typeof NAVBAR_STYLE_VALUES)[number];
+
+// Font Scale
+export const FONT_SCALE_OPTIONS = [
+  { label: "Küçük", value: "sm" },
+  { label: "Normal", value: "md" },
+  { label: "Büyük", value: "lg" },
+] as const;
+export const FONT_SCALE_VALUES = FONT_SCALE_OPTIONS.map((v) => v.value);
+export type FontScale = (typeof FONT_SCALE_VALUES)[number];
+
+// Table Density
+export const TABLE_DENSITY_OPTIONS = [
+  { label: "Rahat", value: "comfortable" },
+  { label: "Kompakt", value: "compact" },
+] as const;
+export const TABLE_DENSITY_VALUES = TABLE_DENSITY_OPTIONS.map((v) => v.value);
+export type TableDensity = (typeof TABLE_DENSITY_VALUES)[number];

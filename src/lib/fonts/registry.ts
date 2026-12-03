@@ -22,17 +22,17 @@ import { GeistPixelSquare } from "geist/font/pixel";
 import { GeistSerif } from "geist/font/serif/variable";
 
 const inter = Inter({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   variable: "--font-inter",
 });
 
 const notoSans = Noto_Sans({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   variable: "--font-noto-sans",
 });
 
 const roboto = Roboto({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext"],
   weight: ["400", "500", "700"],
   variable: "--font-roboto",
 });

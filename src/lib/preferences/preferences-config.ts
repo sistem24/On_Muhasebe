@@ -15,9 +15,11 @@ import { fontKeys } from "@/lib/fonts/registry";
 
 import {
   CONTENT_LAYOUT_VALUES,
+  FONT_SCALE_VALUES,
   NAVBAR_STYLE_VALUES,
   SIDEBAR_COLLAPSIBLE_VALUES,
   SIDEBAR_VARIANT_VALUES,
+  TABLE_DENSITY_VALUES,
 } from "./layout";
 import { THEME_MODE_VALUES, THEME_PRESET_VALUES } from "./theme";
 
@@ -62,9 +64,23 @@ export const PREFERENCE_REGISTRY = {
 
   theme_preset: definePreference({
     values: THEME_PRESET_VALUES,
-    defaultValue: "default",
+    defaultValue: "bst-fusion",
     persistence: "client-cookie",
     attribute: "data-theme-preset",
+  }),
+
+  font_scale: definePreference({
+    values: FONT_SCALE_VALUES,
+    defaultValue: "md",
+    persistence: "client-cookie",
+    attribute: "data-font-scale",
+  }),
+
+  table_density: definePreference({
+    values: TABLE_DENSITY_VALUES,
+    defaultValue: "comfortable",
+    persistence: "client-cookie",
+    attribute: "data-density",
   }),
 
   font: definePreference({

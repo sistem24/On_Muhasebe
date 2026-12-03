@@ -31,69 +31,83 @@ export function LayoutControls() {
     sidebar_variant: variant,
     sidebar_collapsible: collapsible,
     font,
+    font_scale: fontScale,
+    table_density: tableDensity,
   } = values;
 
   const onThemePresetChange = (value: string) => {
-    const preset = PREFERENCE_REGISTRY.theme_preset.values.find((preset) => preset === value);
+    const preset = PREFERENCE_REGISTRY.theme_preset.values.find((item) => item === value);
     if (!preset) return;
     setPreference("theme_preset", preset);
   };
 
   const onThemeModeChange = (value: string) => {
-    const mode = PREFERENCE_REGISTRY.theme_mode.values.find((mode) => mode === value);
+    const mode = PREFERENCE_REGISTRY.theme_mode.values.find((item) => item === value);
     if (!mode) return;
     setPreference("theme_mode", mode);
   };
 
   const onContentLayoutChange = (value: string) => {
-    const layout = PREFERENCE_REGISTRY.content_layout.values.find((layout) => layout === value);
+    const layout = PREFERENCE_REGISTRY.content_layout.values.find((item) => item === value);
     if (!layout) return;
     setPreference("content_layout", layout);
   };
 
   const onNavbarStyleChange = (value: string) => {
-    const style = PREFERENCE_REGISTRY.navbar_style.values.find((style) => style === value);
+    const style = PREFERENCE_REGISTRY.navbar_style.values.find((item) => item === value);
     if (!style) return;
     setPreference("navbar_style", style);
   };
 
   const onSidebarStyleChange = (value: string) => {
-    const variant = PREFERENCE_REGISTRY.sidebar_variant.values.find((variant) => variant === value);
-    if (!variant) return;
-    setPreference("sidebar_variant", variant);
+    const nextVariant = PREFERENCE_REGISTRY.sidebar_variant.values.find((item) => item === value);
+    if (!nextVariant) return;
+    setPreference("sidebar_variant", nextVariant);
   };
 
   const onSidebarCollapseModeChange = (value: string) => {
-    const collapsible = PREFERENCE_REGISTRY.sidebar_collapsible.values.find((collapsible) => collapsible === value);
-    if (!collapsible) return;
-    setPreference("sidebar_collapsible", collapsible);
+    const nextCollapsible = PREFERENCE_REGISTRY.sidebar_collapsible.values.find((item) => item === value);
+    if (!nextCollapsible) return;
+    setPreference("sidebar_collapsible", nextCollapsible);
   };
 
   const onFontChange = (value: string) => {
-    const font = PREFERENCE_REGISTRY.font.values.find((font) => font === value);
-    if (!font) return;
-    setPreference("font", font);
+    const nextFont = PREFERENCE_REGISTRY.font.values.find((item) => item === value);
+    if (!nextFont) return;
+    setPreference("font", nextFont);
+  };
+
+  const onFontScaleChange = (value: string) => {
+    const nextScale = PREFERENCE_REGISTRY.font_scale.values.find((item) => item === value);
+    if (!nextScale) return;
+    setPreference("font_scale", nextScale);
+  };
+
+  const onTableDensityChange = (value: string) => {
+    const nextDensity = PREFERENCE_REGISTRY.table_density.values.find((item) => item === value);
+    if (!nextDensity) return;
+    setPreference("table_density", nextDensity);
   };
 
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <Button size="icon">
+        <Button size="icon" aria-label="Görünüm ve Tema Tercihleri">
           <Settings />
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end">
-        <div className="flex flex-col gap-5">
-          <div className="space-y-1.5">
-            <h4 className="text-sm leading-none font-medium">Preferences</h4>
-            <p className="text-muted-foreground text-xs">Customize your dashboard layout preferences.</p>
+      <PopoverContent align="end" className="w-80">
+        <div className="flex flex-col gap-4">
+          <div className="space-y-1">
+            <h4 className="text-sm leading-none font-medium">Görünüm ve Tema</h4>
+            <p className="text-muted-foreground text-xs">Tema, yazı boyutu ve tablo yoğunluğunu özelleştirin.</p>
           </div>
           <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Theme Preset</Label>
+              <Label className="text-xs font-medium">Tema</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
-                  <SelectValue placeholder="Preset" />
+                  <SelectValue placeholder="Tema seçin" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
@@ -114,16 +128,16 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Fonts</Label>
+              <Label className="text-xs font-medium">Yazı Tipi</Label>
               <Select value={font} onValueChange={onFontChange}>
                 <SelectTrigger size="sm" className="w-full text-xs">
-                  <SelectValue placeholder="Select font" />
+                  <SelectValue placeholder="Yazı tipi seçin" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
-                    {fontOptions.map((font) => (
-                      <SelectItem key={font.key} className="text-xs" value={font.key}>
-                        {font.label}
+                    {fontOptions.map((item) => (
+                      <SelectItem key={item.key} className="text-xs" value={item.key}>
+                        {item.label}
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -132,7 +146,48 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Theme Mode</Label>
+              <Label className="text-xs font-medium">Yazı Boyutu</Label>
+              <ToggleGroup
+                size="sm"
+                spacing={0}
+                variant="outline"
+                type="single"
+                value={fontScale}
+                onValueChange={onFontScaleChange}
+              >
+                <ToggleGroupItem value="sm" aria-label="Küçük yazı">
+                  Küçük
+                </ToggleGroupItem>
+                <ToggleGroupItem value="md" aria-label="Normal yazı">
+                  Normal
+                </ToggleGroupItem>
+                <ToggleGroupItem value="lg" aria-label="Büyük yazı">
+                  Büyük
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Tablo Yoğunluğu</Label>
+              <ToggleGroup
+                size="sm"
+                spacing={0}
+                variant="outline"
+                type="single"
+                value={tableDensity}
+                onValueChange={onTableDensityChange}
+              >
+                <ToggleGroupItem value="comfortable" aria-label="Rahat görünüm">
+                  Rahat
+                </ToggleGroupItem>
+                <ToggleGroupItem value="compact" aria-label="Kompakt görünüm">
+                  Kompakt
+                </ToggleGroupItem>
+              </ToggleGroup>
+            </div>
+
+            <div className="space-y-1">
+              <Label className="text-xs font-medium">Renk Modu</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -141,20 +196,20 @@ export function LayoutControls() {
                 value={themeMode}
                 onValueChange={onThemeModeChange}
               >
-                <ToggleGroupItem value="light" aria-label="Toggle light">
-                  Light
+                <ToggleGroupItem value="light" aria-label="Açık mod">
+                  Açık
                 </ToggleGroupItem>
-                <ToggleGroupItem value="dark" aria-label="Toggle dark">
-                  Dark
+                <ToggleGroupItem value="dark" aria-label="Koyu mod">
+                  Koyu
                 </ToggleGroupItem>
-                <ToggleGroupItem value="system" aria-label="Toggle system">
-                  System
+                <ToggleGroupItem value="system" aria-label="Sistem modu">
+                  Sistem
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Page Layout</Label>
+              <Label className="text-xs font-medium">Sayfa Genişliği</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -163,17 +218,17 @@ export function LayoutControls() {
                 value={contentLayout}
                 onValueChange={onContentLayoutChange}
               >
-                <ToggleGroupItem value="centered" aria-label="Toggle centered">
-                  Centered
+                <ToggleGroupItem value="centered" aria-label="Ortalanmış">
+                  Ortalanmış
                 </ToggleGroupItem>
-                <ToggleGroupItem value="full-width" aria-label="Toggle full-width">
-                  Full Width
+                <ToggleGroupItem value="full-width" aria-label="Tam Genişlik">
+                  Tam Genişlik
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Navbar Behavior</Label>
+              <Label className="text-xs font-medium">Üst Bar</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -182,17 +237,17 @@ export function LayoutControls() {
                 value={navbarStyle}
                 onValueChange={onNavbarStyleChange}
               >
-                <ToggleGroupItem value="sticky" aria-label="Toggle sticky">
-                  Sticky
+                <ToggleGroupItem value="sticky" aria-label="Sabit üst bar">
+                  Sabit
                 </ToggleGroupItem>
-                <ToggleGroupItem value="scroll" aria-label="Toggle scroll">
-                  Scroll
+                <ToggleGroupItem value="scroll" aria-label="Kayan üst bar">
+                  Kayan
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Sidebar Style</Label>
+              <Label className="text-xs font-medium">Menü Görünümü</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -201,20 +256,20 @@ export function LayoutControls() {
                 value={variant}
                 onValueChange={onSidebarStyleChange}
               >
-                <ToggleGroupItem value="inset" aria-label="Toggle inset">
-                  Inset
+                <ToggleGroupItem value="inset" aria-label="İçerik içi">
+                  İçerik
                 </ToggleGroupItem>
-                <ToggleGroupItem value="sidebar" aria-label="Toggle sidebar">
-                  Sidebar
+                <ToggleGroupItem value="sidebar" aria-label="Klasik menü">
+                  Klasik
                 </ToggleGroupItem>
-                <ToggleGroupItem value="floating" aria-label="Toggle floating">
-                  Floating
+                <ToggleGroupItem value="floating" aria-label="Yüzen menü">
+                  Yüzen
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Sidebar Collapse Mode</Label>
+              <Label className="text-xs font-medium">Menü Daraltma</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -223,17 +278,17 @@ export function LayoutControls() {
                 value={collapsible}
                 onValueChange={onSidebarCollapseModeChange}
               >
-                <ToggleGroupItem value="icon" aria-label="Toggle icon">
-                  Icon
+                <ToggleGroupItem value="icon" aria-label="İkon modu">
+                  İkon
                 </ToggleGroupItem>
-                <ToggleGroupItem value="offcanvas" aria-label="Toggle offcanvas">
-                  OffCanvas
+                <ToggleGroupItem value="offcanvas" aria-label="Gizle">
+                  Gizle
                 </ToggleGroupItem>
               </ToggleGroup>
             </div>
 
             <Button type="button" size="sm" variant="outline" className="w-full text-xs" onClick={resetPreferences}>
-              Restore Defaults
+              Varsayılana Dön
             </Button>
           </div>
         </div>

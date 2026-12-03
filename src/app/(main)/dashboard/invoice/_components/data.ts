@@ -1,7 +1,24 @@
 import { addDays, format } from "date-fns";
 
+import type { InvoiceType } from "@/generated/prisma/client";
+import { formatCurrency } from "@/lib/utils";
+
+export type InvoiceCurrency = "TRY" | "USD" | "EUR";
+export type InvoiceDiscountType = "fixed" | "percent";
+
+export interface InvoiceProductOption {
+  id: string;
+  code: string;
+  name: string;
+  kind: string;
+  salePrice: number;
+  purchasePrice: number;
+  vatRate: number;
+}
+
 export interface InvoiceLineItem {
   id: string;
+  productId: string;
   description: string;
   quantity: number;
   unitPrice: number;
@@ -13,11 +30,14 @@ export interface InvoiceTaxOption {
   rate: number;
 }
 
-export type InvoiceDiscountType = "fixed" | "percent";
-
-export const INVOICE_PAPER_WIDTH = 816;
-export const INVOICE_PAPER_HEIGHT = 1056;
-export const INVOICE_PAPER_SCALE = 0.6;
+export interface InvoiceBankOption {
+  id: string;
+  bankName: string;
+  branch: string | null;
+  accountNumber: string | null;
+  iban: string | null;
+  currency: string;
+}
 
 export interface InvoiceFromDetails {
   name: string;
@@ -40,9 +60,12 @@ export interface InvoiceToDetails {
 }
 
 export interface InvoiceFormValues {
+  invoiceType: InvoiceType;
+  currency: InvoiceCurrency;
   referenceNumber: string;
   issuedDate: string;
   paymentDueDate: string;
+  notes: string;
   from: InvoiceFromDetails;
   to: InvoiceToDetails;
   taxId: string;
@@ -51,95 +74,94 @@ export interface InvoiceFormValues {
   items: InvoiceLineItem[];
 }
 
-const today = new Date();
-
-export const defaultInvoiceValues: InvoiceFormValues = {
-  referenceNumber: "FL-0425",
-  issuedDate: format(today, "yyyy-MM-dd"),
-  paymentDueDate: format(addDays(today, 14), "yyyy-MM-dd"),
-  from: {
-    name: "Weblabs Studio",
-    email: "hello@weblabs.studio",
-    phone: "+1-512-555-0184",
-    website: "weblabs.studio",
-    addressLines: ["214 Pixel Avenue", "Austin, TX 78701"],
-    taxId: "WS-1029384756",
-    paymentAccountName: "Mercury Business",
-    routingNumber: "084009519",
-    issuerName: "Arham Khan",
-  },
-  to: {
-    id: "aiy-cap",
-    name: "AIY Cap",
-    email: "finance@aiycap.com",
-    addressLines: ["One BKC, Bandra Kurla Complex", "Mumbai, Maharashtra 400051"],
-    taxId: "GSTIN-27AAICA9102K1Z7",
-  },
-  taxId: "vat",
-  discountType: "fixed",
-  discountValue: 40,
-  items: [
-    {
-      id: "hosting",
-      description: "Cloud hosting services",
-      quantity: 1,
-      unitPrice: 3500,
-    },
-    {
-      id: "analytics",
-      description: "Data analytics report",
-      quantity: 2,
-      unitPrice: 750,
-    },
-    {
-      id: "support",
-      description: "Technical support retainer",
-      quantity: 1,
-      unitPrice: 400,
-    },
-  ],
-};
+export const INVOICE_PAPER_WIDTH = 816;
+export const INVOICE_PAPER_HEIGHT = 1056;
+export const INVOICE_PAPER_SCALE = 0.6;
 
 export const invoiceTaxOptions: InvoiceTaxOption[] = [
-  {
-    id: "gst",
-    name: "GST",
-    rate: 18,
-  },
-  {
-    id: "vat",
-    name: "VAT",
-    rate: 12,
-  },
-  {
-    id: "service-tax",
-    name: "Service Tax",
-    rate: 10,
-  },
-  {
-    id: "none",
-    name: "No Tax",
-    rate: 0,
-  },
+  { id: "kdv-20", name: "KDV", rate: 20 },
+  { id: "kdv-10", name: "KDV", rate: 10 },
+  { id: "kdv-1", name: "KDV", rate: 1 },
+  { id: "none", name: "KDV Muaf", rate: 0 },
 ];
 
-export const invoiceClients: InvoiceToDetails[] = [
-  {
-    id: "bright-enterprises",
-    name: "Bright Enterprises",
-    email: "billing@brightenterprises.com",
-    addressLines: ["450 Park Avenue South", "New York, NY 10016", "United States"],
-    taxId: "US-EIN-84-2938475",
-  },
-  defaultInvoiceValues.to,
-  {
-    id: "northline-gmbh",
-    name: "Northline GmbH",
-    email: "ap@northline.de",
-    addressLines: ["Kastanienallee 32", "10435 Berlin", "Germany"],
-    taxId: "DE-VAT-219384756",
-  },
-];
+export function createDefaultInvoiceValues(params?: {
+  referenceNumber?: string;
+  from?: Partial<InvoiceFromDetails>;
+  client?: InvoiceToDetails;
+  firstProduct?: InvoiceProductOption;
+}): InvoiceFormValues {
+  const today = new Date();
+  const firstProduct = params?.firstProduct;
+
+  return {
+    invoiceType: "SALES",
+    currency: "TRY",
+    referenceNumber: params?.referenceNumber ?? `FTR-${today.getFullYear()}-001`,
+    issuedDate: format(today, "yyyy-MM-dd"),
+    paymentDueDate: format(addDays(today, 14), "yyyy-MM-dd"),
+    notes: "Fatura bedeli vade tarihinde ilgili banka hesabına ödenmelidir.",
+    from: {
+      name: params?.from?.name ?? "Demo KOBİ A.Ş.",
+      email: params?.from?.email ?? "info@demokobi.com.tr",
+      phone: params?.from?.phone ?? "+90 (216) 555 00 00",
+      website: params?.from?.website ?? "onmuhasebe.local",
+      addressLines: params?.from?.addressLines ?? ["Organize Sanayi Bölgesi 1. Cadde No:14", "İstanbul, Türkiye"],
+      taxId: params?.from?.taxId ?? "Kadıköy V.D. / 1234567890",
+      paymentAccountName: params?.from?.paymentAccountName ?? "Merkez TL Banka Hesabı",
+      routingNumber: params?.from?.routingNumber ?? "TR00 0000 0000 0000 0000 0000 00",
+      issuerName: params?.from?.issuerName ?? "Firma Yetkilisi",
+    },
+    to: params?.client ?? {
+      id: "demo-client",
+      name: "Anadolu Makine Ltd.",
+      email: "finans@anadolumakine.com",
+      addressLines: ["İkitelli OSB Mah. No:42", "Başakşehir, İstanbul"],
+      taxId: "İkitelli V.D. / 9876543210",
+    },
+    taxId: firstProduct ? mapVatRateToTaxId(firstProduct.vatRate) : "kdv-20",
+    discountType: "fixed",
+    discountValue: 0,
+    items: [
+      {
+        id: "line-1",
+        productId: firstProduct?.id ?? "",
+        description: firstProduct ? firstProduct.name : "Ürün / Hizmet kalemi",
+        quantity: 1,
+        unitPrice: firstProduct ? firstProduct.salePrice : 0,
+      },
+    ],
+  };
+}
+
+export function mapVatRateToTaxId(vatRate: number): string {
+  if (vatRate >= 19) return "kdv-20";
+  if (vatRate >= 9) return "kdv-10";
+  if (vatRate >= 1) return "kdv-1";
+  return "none";
+}
+
+export function formatInvoiceMoney(value: number, currency: InvoiceCurrency = "TRY") {
+  const safe = Number.isFinite(value) ? value : 0;
+  const localeMap: Record<InvoiceCurrency, string> = {
+    TRY: "tr-TR",
+    USD: "en-US",
+    EUR: "de-DE",
+  };
+
+  return formatCurrency(safe, {
+    currency,
+    locale: localeMap[currency],
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+}
+
+export function getCurrencySymbol(currency: InvoiceCurrency): string {
+  if (currency === "USD") return "$";
+  if (currency === "EUR") return "€";
+  return "₺";
+}
 
 export function getLineAmount(item?: InvoiceLineItem) {
   if (!item) return 0;
@@ -151,7 +173,7 @@ export function getLineAmount(item?: InvoiceLineItem) {
 }
 
 export function getInvoiceItems(invoice: InvoiceFormValues) {
-  return invoice.items;
+  return invoice.items ?? [];
 }
 
 export function getInvoiceSubtotal(invoice: InvoiceFormValues) {
@@ -162,18 +184,18 @@ export function getInvoiceTaxOption(invoice: InvoiceFormValues) {
   return invoiceTaxOptions.find((taxOption) => taxOption.id === invoice.taxId) ?? invoiceTaxOptions[0];
 }
 
-export function getInvoiceTax(invoice: InvoiceFormValues) {
-  const taxRate = getInvoiceTaxOption(invoice).rate;
-
-  return Math.max(getInvoiceSubtotal(invoice) - getInvoiceDiscount(invoice), 0) * (taxRate / 100);
-}
-
 export function getInvoiceDiscount(invoice: InvoiceFormValues) {
   const subtotal = getInvoiceSubtotal(invoice);
   const discountValue = Number.isFinite(invoice.discountValue) ? invoice.discountValue : 0;
   const discount = invoice.discountType === "percent" ? subtotal * (discountValue / 100) : discountValue;
 
   return Math.min(Math.max(discount, 0), subtotal);
+}
+
+export function getInvoiceTax(invoice: InvoiceFormValues) {
+  const taxRate = getInvoiceTaxOption(invoice).rate;
+
+  return Math.max(getInvoiceSubtotal(invoice) - getInvoiceDiscount(invoice), 0) * (taxRate / 100);
 }
 
 export function getInvoiceTotal(invoice: InvoiceFormValues) {

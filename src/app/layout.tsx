@@ -15,26 +15,31 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(APP_CONFIG.url),
   applicationName: APP_CONFIG.name,
-  authors: [{ name: "Arham Khan", url: "https://github.com/arhamkhnz" }],
   title: APP_CONFIG.meta.title,
   description: APP_CONFIG.meta.description,
   openGraph: {
     type: "website",
     siteName: APP_CONFIG.name,
-    locale: "en_US",
-  },
-  twitter: {
-    card: "summary_large_image",
-    creator: "@arhamkhnz",
+    locale: "tr_TR",
   },
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
-  const { theme_mode, theme_preset, content_layout, navbar_style, sidebar_variant, sidebar_collapsible, font } =
-    PREFERENCE_DEFAULTS;
+  const {
+    theme_mode,
+    theme_preset,
+    content_layout,
+    navbar_style,
+    sidebar_variant,
+    sidebar_collapsible,
+    font,
+    font_scale,
+    table_density,
+  } = PREFERENCE_DEFAULTS;
+
   return (
     <html
-      lang="en"
+      lang="tr"
       data-theme-mode={theme_mode}
       data-theme-preset={theme_preset}
       data-content-layout={content_layout}
@@ -42,22 +47,11 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
       data-sidebar-variant={sidebar_variant}
       data-sidebar-collapsible={sidebar_collapsible}
       data-font={font}
+      data-font-scale={font_scale}
+      data-density={table_density}
       suppressHydrationWarning
     >
       <head>
-        {/* Google tag (gtag.js) */}
-        <script async src="https://www.googletagmanager.com/gtag/js?id=G-JSJE619NQN" />
-        <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: static Google tag initialization supplied by the site owner
-          dangerouslySetInnerHTML={{
-            __html: `
-              window.dataLayer = window.dataLayer || [];
-              function gtag(){dataLayer.push(arguments);}
-              gtag('js', new Date());
-              gtag('config', 'G-JSJE619NQN');
-            `,
-          }}
-        />
         {/* Applies theme and layout preferences on load to avoid flicker and unnecessary server rerenders. */}
         <ThemeBootScript />
       </head>

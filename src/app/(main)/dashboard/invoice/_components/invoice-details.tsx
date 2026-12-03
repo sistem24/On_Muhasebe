@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { format, parseISO } from "date-fns";
+import { tr } from "date-fns/locale";
 import { CalendarIcon, Hash } from "lucide-react";
 import { Controller, useFormContext } from "react-hook-form";
 
@@ -9,6 +10,7 @@ import { Calendar } from "@/components/ui/calendar";
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 import type { InvoiceFormValues } from "./data";
 
@@ -19,12 +21,12 @@ const dateFields: Array<{
 }> = [
   {
     id: "issued-date",
-    label: "Issued Date",
+    label: "Düzenleme Tarihi",
     name: "issuedDate",
   },
   {
     id: "payment-due-date",
-    label: "Due Date",
+    label: "Vade Tarihi",
     name: "paymentDueDate",
   },
 ];
@@ -35,19 +37,66 @@ export function InvoiceDetails() {
   return (
     <section className="flex flex-col gap-3">
       <FieldGroup>
-        <Field className="gap-1">
-          <FieldLabel className="text-xs" htmlFor="reference-number">
-            Reference Number
-          </FieldLabel>
-          <InputGroup>
-            <InputGroupInput id="reference-number" {...register("referenceNumber")} />
-            <InputGroupAddon align="inline-end">
-              <Hash />
-            </InputGroupAddon>
-          </InputGroup>
-        </Field>
+        <div className="grid gap-3 md:grid-cols-[1.3fr_1fr_0.7fr]">
+          <Field className="gap-1">
+            <FieldLabel className="text-xs" htmlFor="reference-number">
+              Fatura / Referans No
+            </FieldLabel>
+            <InputGroup>
+              <InputGroupInput id="reference-number" {...register("referenceNumber")} />
+              <InputGroupAddon align="inline-end">
+                <Hash />
+              </InputGroupAddon>
+            </InputGroup>
+          </Field>
 
-        <div className="grid gap-5 md:grid-cols-2">
+          <Controller
+            control={control}
+            name="invoiceType"
+            render={({ field }) => (
+              <Field className="gap-1">
+                <FieldLabel className="text-xs">Fatura Türü</FieldLabel>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="SALES">Satış Faturası</SelectItem>
+                      <SelectItem value="PURCHASE">Alış Faturası</SelectItem>
+                      <SelectItem value="SALES_RETURN">Satış İade</SelectItem>
+                      <SelectItem value="PURCHASE_RETURN">Alış İade</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
+          />
+
+          <Controller
+            control={control}
+            name="currency"
+            render={({ field }) => (
+              <Field className="gap-1">
+                <FieldLabel className="text-xs">Para Birimi</FieldLabel>
+                <Select value={field.value} onValueChange={field.onChange}>
+                  <SelectTrigger className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectGroup>
+                      <SelectItem value="TRY">TRY (₺)</SelectItem>
+                      <SelectItem value="USD">USD ($)</SelectItem>
+                      <SelectItem value="EUR">EUR (€)</SelectItem>
+                    </SelectGroup>
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
+          />
+        </div>
+
+        <div className="grid gap-4 md:grid-cols-2">
           {dateFields.map((dateField) => (
             <Controller
               key={dateField.name}
@@ -78,11 +127,12 @@ function DatePicker({ id, value, onChange }: { id: string; value: string; onChan
       <PopoverTrigger asChild>
         <Button
           id={id}
+          type="button"
           variant="outline"
           data-empty={!date}
           className="data-[empty=true]:text-muted-foreground w-full justify-between text-left font-normal"
         >
-          {date ? format(date, "PPP") : <span>Pick a date</span>}
+          {date ? format(date, "d MMMM yyyy", { locale: tr }) : <span>Tarih seçin</span>}
           <CalendarIcon className="text-muted-foreground" />
         </Button>
       </PopoverTrigger>

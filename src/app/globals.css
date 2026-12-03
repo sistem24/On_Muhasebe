@@ -4,6 +4,12 @@
 
 /* Theme preset styles: these override CSS variables based on the selected data-theme-preset */
 @import "../styles/presets/brutalist.css";
+@import "../styles/presets/bst-fusion.css";
+@import "../styles/presets/emerald.css";
+@import "../styles/presets/midnight-dark.css";
+@import "../styles/presets/ocean-blue.css";
+@import "../styles/presets/royal-purple.css";
+@import "../styles/presets/silver-light.css";
 @import "../styles/presets/soft-pop.css";
 @import "../styles/presets/tangerine.css";
 
@@ -32,6 +38,10 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -69,6 +79,10 @@ These serve as the fallback; there is no separate default.css file. */
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);
+  --success: oklch(0.596 0.145 163.225);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.769 0.188 70.08);
+  --warning-foreground: oklch(0.205 0 0);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
   --ring: oklch(0.708 0 0);
@@ -91,6 +105,21 @@ These serve as the fallback; there is no separate default.css file. */
   --font-mono: var(--font-geist-mono);
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
+
+  /* typography & density defaults */
+  --fs-display: clamp(2rem, 3.6vw, 3rem);
+  --fs-lead: 1.125rem;
+  --fs-page-title: 1.5rem;
+  --fs-subtitle: 0.875rem;
+  --fs-section-title: 1.125rem;
+  --fs-card-title: 1rem;
+  --fs-body: 0.875rem;
+  --fs-table: 0.8125rem;
+  --fs-caption: 0.75rem;
+  --table-cell-px: 0.75rem;
+  --table-cell-py: 0.5rem;
+  --card-padding: 1.25rem;
+  --page-gap: 1.5rem;
 }
 
 .dark {
@@ -109,6 +138,10 @@ These serve as the fallback; there is no separate default.css file. */
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
   --destructive: oklch(0.704 0.191 22.216);
+  --success: oklch(0.696 0.17 162.48);
+  --success-foreground: oklch(0.145 0 0);
+  --warning: oklch(0.828 0.189 84.429);
+  --warning-foreground: oklch(0.145 0 0);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.556 0 0);
@@ -234,6 +267,50 @@ These serve as the fallback; there is no separate default.css file. */
 
   html body:has([data-landing-page]) {
     --font-sans: var(--font-geist);
+  }
+
+  html[data-font-scale="sm"] {
+    --fs-page-title: 1.25rem;
+    --fs-subtitle: 0.8125rem;
+    --fs-section-title: 1rem;
+    --fs-card-title: 0.875rem;
+    --fs-body: 0.8125rem;
+    --fs-table: 0.75rem;
+    --fs-caption: 0.6875rem;
+  }
+
+  html[data-font-scale="lg"] {
+    --fs-page-title: 1.75rem;
+    --fs-subtitle: 1rem;
+    --fs-section-title: 1.25rem;
+    --fs-card-title: 1.125rem;
+    --fs-body: 0.9375rem;
+    --fs-table: 0.875rem;
+    --fs-caption: 0.8125rem;
+  }
+
+  html[data-density="compact"] {
+    --table-cell-px: 0.5rem;
+    --table-cell-py: 0.3125rem;
+    --card-padding: 0.875rem;
+    --page-gap: 1rem;
+  }
+
+  html[data-density="compact"] [data-slot="table"] {
+    font-size: var(--fs-table);
+  }
+
+  html[data-density="compact"] [data-slot="table-head"] {
+    height: 2rem;
+    padding-inline: var(--table-cell-px);
+  }
+
+  html[data-density="compact"] [data-slot="table-cell"] {
+    padding: var(--table-cell-py) var(--table-cell-px);
+  }
+
+  html[data-density="comfortable"] [data-slot="table"] {
+    font-size: var(--fs-table);
   }
 }
 

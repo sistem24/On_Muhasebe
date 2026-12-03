@@ -4,15 +4,16 @@ import { Field, FieldLabel } from "@/components/ui/field";
 import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import { type InvoiceFormValues, invoiceTaxOptions } from "./data";
+import { getCurrencySymbol, type InvoiceCurrency, type InvoiceFormValues, invoiceTaxOptions } from "./data";
 
 export function InvoiceAdjustments() {
   const { control, register } = useFormContext<InvoiceFormValues>();
   const discountType = useWatch({ control, name: "discountType" });
+  const currency = (useWatch({ control, name: "currency" }) ?? "TRY") as InvoiceCurrency;
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="font-medium tracking-tight">Adjustments</h2>
+      <h2 className="font-medium tracking-tight">Vergi ve İskonto</h2>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
         <Controller
@@ -20,16 +21,16 @@ export function InvoiceAdjustments() {
           name="taxId"
           render={({ field }) => (
             <Field className="gap-1">
-              <FieldLabel className="text-xs">Tax</FieldLabel>
+              <FieldLabel className="text-xs">KDV Oranı</FieldLabel>
               <Select value={field.value} onValueChange={field.onChange}>
                 <SelectTrigger className="h-10 w-full">
-                  <SelectValue placeholder="Select tax" />
+                  <SelectValue placeholder="KDV seçin" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     {invoiceTaxOptions.map((taxOption) => (
                       <SelectItem key={taxOption.id} value={taxOption.id}>
-                        {taxOption.name} ({taxOption.rate}%)
+                        {taxOption.name} (%{taxOption.rate})
                       </SelectItem>
                     ))}
                   </SelectGroup>
@@ -45,15 +46,15 @@ export function InvoiceAdjustments() {
             name="discountType"
             render={({ field }) => (
               <Field className="gap-1">
-                <FieldLabel className="text-xs">Discount</FieldLabel>
+                <FieldLabel className="text-xs">İskonto</FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="h-10 w-full">
-                    <SelectValue placeholder="Discount type" />
+                    <SelectValue placeholder="İskonto türü" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectGroup>
-                      <SelectItem value="fixed">Fixed amount</SelectItem>
-                      <SelectItem value="percent">Percent</SelectItem>
+                      <SelectItem value="fixed">Sabit tutar</SelectItem>
+                      <SelectItem value="percent">Yüzde (%)</SelectItem>
                     </SelectGroup>
                   </SelectContent>
                 </Select>
@@ -61,15 +62,18 @@ export function InvoiceAdjustments() {
             )}
           />
           <Field className="gap-1">
-            <FieldLabel className="text-xs opacity-0">Value</FieldLabel>
+            <FieldLabel className="text-xs opacity-0">Değer</FieldLabel>
             <InputGroup>
               <InputGroupInput
                 type="number"
+                min="0"
                 step="0.01"
-                aria-label="Discount value"
+                aria-label="İskonto tutarı"
                 {...register("discountValue", { valueAsNumber: true })}
               />
-              <InputGroupAddon align="inline-end">{discountType === "fixed" ? "$" : "%"}</InputGroupAddon>
+              <InputGroupAddon align="inline-end">
+                {discountType === "fixed" ? getCurrencySymbol(currency) : "%"}
+              </InputGroupAddon>
             </InputGroup>
           </Field>
         </div>

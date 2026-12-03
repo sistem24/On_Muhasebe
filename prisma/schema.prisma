@@ -1,0 +1,1222 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ============================================================================
+// 1. MULTI-TENANT, AUTH (BETTER AUTH), RBAC, UI CONFIG & AUDIT LOG
+// ============================================================================
+
+enum ThemePreset {
+  DEFAULT
+  BST_FUSION
+  OCEAN_BLUE
+  MIDNIGHT_DARK
+  SILVER_LIGHT
+  EMERALD
+  ROYAL_PURPLE
+  BRUTALIST
+  SOFT_POP
+  TANGERINE
+}
+
+enum FontScale {
+  SM
+  MD
+  LG
+}
+
+enum TableDensity {
+  COMFORTABLE
+  COMPACT
+}
+
+enum AuditAction {
+  CREATE
+  UPDATE
+  DELETE
+}
+
+model Tenant {
+  id           String   @id @default(cuid())
+  name         String
+  slug         String   @unique
+  taxOffice    String?  @map("tax_office")
+  taxNumber    String?  @map("tax_number")
+  phone        String?
+  email        String?
+  address      String?
+  logoUrl      String?  @map("logo_url")
+  baseCurrency String   @default("TRY") @map("base_currency")
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  users                 User[]
+  roles                 Role[]
+  uiConfig              TenantUiConfig?
+  userUiPreferences     UserUiPreference[]
+  auditLogs             AuditLog[]
+  currencyRates         CurrencyRate[]
+  cashRegisters         CashRegister[]
+  bankAccounts          BankAccount[]
+  financialTransactions FinancialTransaction[]
+  cheques               Cheque[]
+  expenseCategories     ExpenseCategory[]
+  expenses              Expense[]
+  counterparties        Counterparty[]
+  reconciliations       AccountReconciliation[]
+  products              Product[]
+  productPriceHistory   ProductPriceHistory[]
+  stockMovements        StockMovement[]
+  bomRecipes            BomRecipe[]
+  productionOrders      ProductionOrder[]
+  quotes                Quote[]
+  orders                Order[]
+  waybills              Waybill[]
+  invoices              Invoice[]
+  invoiceDrafts         InvoiceDraft[]
+  eIntegratorConfigs    EIntegratorConfig[]
+  eDocuments            EDocument[]
+  employees             Employee[]
+  employeePayments      EmployeePayment[]
+  workScheduleConfig    WorkScheduleConfig?
+  holidays              Holiday[]
+  attendanceRecords     AttendanceRecord[]
+  leaveRecords          LeaveRecord[]
+  vehicles              Vehicle[]
+  vehicleMaintenances   VehicleMaintenance[]
+  assets                Asset[]
+  assetAssignments      AssetAssignment[]
+
+  @@map("tenants")
+}
+
+model User {
+  id            String   @id @default(cuid())
+  name          String
+  email         String   @unique
+  emailVerified Boolean  @default(false) @map("email_verified")
+  image         String?
+  tenantId      String?  @map("tenant_id")
+  roleId        String?  @map("role_id")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  tenant              Tenant?               @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  role                Role?                 @relation(fields: [roleId], references: [id], onDelete: SetNull)
+  sessions            Session[]
+  accounts            Account[]
+  uiPreferences       UserUiPreference[]
+  auditLogs           AuditLog[]
+  invoiceDrafts       InvoiceDraft[]
+  priceChanges        ProductPriceHistory[]
+
+  @@index([tenantId])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  expiresAt DateTime @map("expires_at")
+  token     String   @unique
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+  ipAddress String?  @map("ip_address")
+  userAgent String?  @map("user_agent")
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id @default(cuid())
+  accountId             String    @map("account_id")
+  providerId            String    @map("provider_id")
+  userId                String    @map("user_id")
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?   @map("access_token")
+  refreshToken          String?   @map("refresh_token")
+  idToken               String?   @map("id_token")
+  accessTokenExpiresAt  DateTime? @map("access_token_expires_at")
+  refreshTokenExpiresAt DateTime? @map("refresh_token_expires_at")
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String    @id @default(cuid())
+  identifier String
+  value      String
+  expiresAt  DateTime  @map("expires_at")
+  createdAt  DateTime? @default(now()) @map("created_at")
+  updatedAt  DateTime? @updatedAt @map("updated_at")
+
+  @@map("verification")
+}
+
+model Role {
+  id          String   @id @default(cuid())
+  tenantId    String   @map("tenant_id")
+  name        String
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  tenant      Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  users       User[]
+  permissions RolePermission[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("roles")
+}
+
+model Permission {
+  id          String @id @default(cuid())
+  code        String @unique
+  module      String
+  description String
+
+  roles RolePermission[]
+
+  @@map("permissions")
+}
+
+model RolePermission {
+  roleId       String @map("role_id")
+  permissionId String @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+model TenantUiConfig {
+  id            String      @id @default(cuid())
+  tenantId      String      @unique @map("tenant_id")
+  defaultTheme  ThemePreset @default(BST_FUSION) @map("default_theme")
+  brandColorHex String?     @map("brand_color_hex")
+  hiddenModules String[]    @default([]) @map("hidden_modules")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("tenant_ui_configs")
+}
+
+model UserUiPreference {
+  id           String       @id @default(cuid())
+  tenantId     String       @map("tenant_id")
+  userId       String       @map("user_id")
+  theme        ThemePreset  @default(BST_FUSION)
+  fontScale    FontScale    @default(MD) @map("font_scale")
+  tableDensity TableDensity @default(COMFORTABLE) @map("table_density")
+  sidebarOpen  Boolean      @default(true) @map("sidebar_open")
+  updatedAt    DateTime     @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, userId])
+  @@index([tenantId])
+  @@map("user_ui_preferences")
+}
+
+model AuditLog {
+  id        String      @id @default(cuid())
+  tenantId  String      @map("tenant_id")
+  userId    String?     @map("user_id")
+  module    String
+  action    AuditAction
+  recordId  String      @map("record_id")
+  summary   String
+  payload   Json?
+  createdAt DateTime    @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, module, createdAt])
+  @@map("audit_logs")
+}
+
+// ============================================================================
+// 2. DÖVİZ KURLARI, KASA, BANKA, ÇEK VE GİDER YÖNETİMİ
+// ============================================================================
+
+enum CurrencyRateSource {
+  TCMB
+  ECB
+  MANUAL
+}
+
+enum FinancialTxType {
+  CASH_IN
+  CASH_OUT
+  BANK_IN
+  BANK_OUT
+  TRANSFER
+  COLLECTION
+  PAYMENT
+  EXPENSE
+}
+
+enum PaymentMethod {
+  CASH
+  EFT_WIRE
+  CREDIT_CARD
+  CHEQUE
+}
+
+enum ChequeDirection {
+  PORTFOLIO
+  GIVEN
+}
+
+enum ChequeStatus {
+  IN_PORTFOLIO
+  ENDORSED
+  COLLECTED
+  BOUNCED
+  PAID
+}
+
+model CurrencyRate {
+  id           String             @id @default(cuid())
+  tenantId     String             @map("tenant_id")
+  currencyCode String             @map("currency_code")
+  buyingRate   Decimal            @map("buying_rate") @db.Decimal(18, 6)
+  sellingRate  Decimal            @map("selling_rate") @db.Decimal(18, 6)
+  effectiveDate DateTime          @map("effective_date") @db.Date
+  source       CurrencyRateSource @default(TCMB)
+  createdAt    DateTime           @default(now()) @map("created_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, currencyCode, effectiveDate, source])
+  @@index([tenantId, effectiveDate])
+  @@map("currency_rates")
+}
+
+model CashRegister {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  name           String
+  currency       String   @default("TRY")
+  openingBalance Decimal  @default(0) @map("opening_balance") @db.Decimal(18, 2)
+  balance        Decimal  @default(0) @db.Decimal(18, 2)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  tenant             Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transactions       FinancialTransaction[] @relation("SourceCash")
+  targetTransactions FinancialTransaction[] @relation("TargetCash")
+  expenses           Expense[]
+  employeePayments   EmployeePayment[]
+
+  @@index([tenantId])
+  @@map("cash_registers")
+}
+
+model BankAccount {
+  id             String   @id @default(cuid())
+  tenantId       String   @map("tenant_id")
+  bankName       String   @map("bank_name")
+  branch         String?
+  accountNumber  String?  @map("account_number")
+  iban           String?
+  currency       String   @default("TRY")
+  openingBalance Decimal  @default(0) @map("opening_balance") @db.Decimal(18, 2)
+  balance        Decimal  @default(0) @db.Decimal(18, 2)
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  tenant             Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transactions       FinancialTransaction[] @relation("SourceBank")
+  targetTransactions FinancialTransaction[] @relation("TargetBank")
+  expenses           Expense[]
+  employeePayments   EmployeePayment[]
+
+  @@index([tenantId])
+  @@map("bank_accounts")
+}
+
+model FinancialTransaction {
+  id                   String          @id @default(cuid())
+  tenantId             String          @map("tenant_id")
+  type                 FinancialTxType
+  method               PaymentMethod
+  amount               Decimal         @db.Decimal(18, 2)
+  currency             String          @default("TRY")
+  exchangeRate         Decimal         @default(1) @map("exchange_rate") @db.Decimal(18, 6)
+  cashRegisterId       String?         @map("cash_register_id")
+  bankAccountId        String?         @map("bank_account_id")
+  targetCashRegisterId String?         @map("target_cash_register_id")
+  targetBankAccountId  String?         @map("target_bank_account_id")
+  counterpartyId       String?         @map("counterparty_id")
+  invoiceId            String?         @map("invoice_id")
+  expenseId            String?         @map("expense_id")
+  description          String?
+  transactionDate      DateTime        @default(now()) @map("transaction_date")
+  isReversed           Boolean         @default(false) @map("is_reversed")
+  createdAt            DateTime        @default(now()) @map("created_at")
+
+  tenant             Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  cashRegister       CashRegister? @relation("SourceCash", fields: [cashRegisterId], references: [id], onDelete: SetNull)
+  bankAccount        BankAccount?  @relation("SourceBank", fields: [bankAccountId], references: [id], onDelete: SetNull)
+  targetCashRegister CashRegister? @relation("TargetCash", fields: [targetCashRegisterId], references: [id], onDelete: SetNull)
+  targetBankAccount  BankAccount?  @relation("TargetBank", fields: [targetBankAccountId], references: [id], onDelete: SetNull)
+  counterparty       Counterparty? @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
+  invoice            Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  expense            Expense?      @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, transactionDate])
+  @@index([tenantId, counterpartyId])
+  @@map("financial_transactions")
+}
+
+model Cheque {
+  id             String          @id @default(cuid())
+  tenantId       String          @map("tenant_id")
+  direction      ChequeDirection
+  chequeNumber   String          @map("cheque_number")
+  bankName       String          @map("bank_name")
+  dueDate        DateTime        @map("due_date") @db.Date
+  amount         Decimal         @db.Decimal(18, 2)
+  currency       String          @default("TRY")
+  status         ChequeStatus    @default(IN_PORTFOLIO)
+  counterpartyId String?         @map("counterparty_id")
+  notes          String?
+  createdAt      DateTime        @default(now()) @map("created_at")
+  updatedAt      DateTime        @updatedAt @map("updated_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty Counterparty? @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, dueDate, status])
+  @@map("cheques")
+}
+
+model ExpenseCategory {
+  id       String  @id @default(cuid())
+  tenantId String  @map("tenant_id")
+  name     String
+  code     String?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  expenses Expense[]
+
+  @@unique([tenantId, name])
+  @@index([tenantId])
+  @@map("expense_categories")
+}
+
+model Expense {
+  id             String        @id @default(cuid())
+  tenantId       String        @map("tenant_id")
+  categoryId     String        @map("category_id")
+  title          String
+  amount         Decimal       @db.Decimal(18, 2)
+  currency       String        @default("TRY")
+  expenseDate    DateTime      @map("expense_date") @db.Date
+  paymentMethod  PaymentMethod @map("payment_method")
+  cashRegisterId String?       @map("cash_register_id")
+  bankAccountId  String?       @map("bank_account_id")
+  description    String?
+  createdAt      DateTime      @default(now()) @map("created_at")
+
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  category     ExpenseCategory        @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  cashRegister CashRegister?          @relation(fields: [cashRegisterId], references: [id], onDelete: SetNull)
+  bankAccount  BankAccount?           @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+  transactions FinancialTransaction[]
+
+  @@index([tenantId, expenseDate])
+  @@map("expenses")
+}
+
+// ============================================================================
+// 3. CARİ HESAPLAR VE MUTABAKATLAR
+// ============================================================================
+
+enum CounterpartyType {
+  CUSTOMER
+  SUPPLIER
+  BOTH
+}
+
+enum ReconciliationStatus {
+  PENDING
+  MATCHED
+  DISPUTED
+}
+
+model Counterparty {
+  id        String           @id @default(cuid())
+  tenantId  String           @map("tenant_id")
+  code      String
+  type      CounterpartyType @default(CUSTOMER)
+  name      String
+  taxOffice String?          @map("tax_office")
+  taxNumber String?          @map("tax_number")
+  email     String?
+  phone     String?
+  address   String?
+  currency  String           @default("TRY")
+  balance   Decimal          @default(0) @db.Decimal(18, 2)
+  isActive  Boolean          @default(true) @map("is_active")
+  createdAt DateTime         @default(now()) @map("created_at")
+  updatedAt DateTime         @updatedAt @map("updated_at")
+
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  transactions    FinancialTransaction[]
+  cheques         Cheque[]
+  reconciliations AccountReconciliation[]
+  quotes          Quote[]
+  orders          Order[]
+  waybills        Waybill[]
+  invoices        Invoice[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, name])
+  @@map("counterparties")
+}
+
+model AccountReconciliation {
+  id              String               @id @default(cuid())
+  tenantId        String               @map("tenant_id")
+  counterpartyId  String               @map("counterparty_id")
+  periodStart     DateTime             @map("period_start") @db.Date
+  periodEnd       DateTime             @map("period_end") @db.Date
+  ourBalance      Decimal              @map("our_balance") @db.Decimal(18, 2)
+  reportedBalance Decimal              @map("reported_balance") @db.Decimal(18, 2)
+  difference      Decimal              @db.Decimal(18, 2)
+  documentNo      String?              @map("document_no")
+  status          ReconciliationStatus @default(PENDING)
+  notes           String?
+  createdAt       DateTime             @default(now()) @map("created_at")
+  updatedAt       DateTime             @updatedAt @map("updated_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty Counterparty @relation(fields: [counterpartyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, counterpartyId])
+  @@map("account_reconciliations")
+}
+
+// ============================================================================
+// 4. STOK, HİZMET, FİYAT GEÇMİŞİ VE HAREKETLER
+// ============================================================================
+
+enum ProductKind {
+  COMMERCIAL_GOOD
+  RAW_MATERIAL
+  FINISHED_GOOD
+  SERVICE
+}
+
+enum StockMovementType {
+  OPENING
+  PURCHASE
+  SALE
+  RETURN_IN
+  RETURN_OUT
+  COUNT_ADJUSTMENT
+  PRODUCTION_CONSUME
+  PRODUCTION_OUTPUT
+}
+
+model Product {
+  id            String      @id @default(cuid())
+  tenantId      String      @map("tenant_id")
+  code          String
+  name          String
+  kind          ProductKind @default(COMMERCIAL_GOOD)
+  unit          String      @default("Adet")
+  purchasePrice Decimal     @default(0) @map("purchase_price") @db.Decimal(18, 4)
+  salePrice     Decimal     @default(0) @map("sale_price") @db.Decimal(18, 4)
+  vatRate       Decimal     @default(20) @map("vat_rate") @db.Decimal(5, 2)
+  currency      String      @default("TRY")
+  stockQuantity Decimal     @default(0) @map("stock_quantity") @db.Decimal(18, 4)
+  criticalLevel Decimal     @default(0) @map("critical_level") @db.Decimal(18, 4)
+  isActive      Boolean     @default(true) @map("is_active")
+  createdAt     DateTime    @default(now()) @map("created_at")
+  updatedAt     DateTime    @updatedAt @map("updated_at")
+
+  tenant         Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  priceHistory   ProductPriceHistory[]
+  stockMovements StockMovement[]
+  bomRecipes     BomRecipe[]
+  usedInBoms     BomItem[]
+  quoteItems     QuoteItem[]
+  orderItems     OrderItem[]
+  waybillItems   WaybillItem[]
+  invoiceItems   InvoiceItem[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, kind])
+  @@map("products")
+}
+
+model ProductPriceHistory {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  productId        String   @map("product_id")
+  oldPurchasePrice Decimal  @map("old_purchase_price") @db.Decimal(18, 4)
+  newPurchasePrice Decimal  @map("new_purchase_price") @db.Decimal(18, 4)
+  oldSalePrice     Decimal  @map("old_sale_price") @db.Decimal(18, 4)
+  newSalePrice     Decimal  @map("new_sale_price") @db.Decimal(18, 4)
+  changedById      String?  @map("changed_by_id")
+  changedAt        DateTime @default(now()) @map("changed_at")
+
+  tenant    Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  changedBy User?   @relation(fields: [changedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, productId, changedAt])
+  @@map("product_price_history")
+}
+
+model StockMovement {
+  id            String            @id @default(cuid())
+  tenantId      String            @map("tenant_id")
+  productId     String            @map("product_id")
+  type          StockMovementType
+  quantity      Decimal           @db.Decimal(18, 4)
+  unitCost      Decimal           @default(0) @map("unit_cost") @db.Decimal(18, 4)
+  referenceType String?           @map("reference_type")
+  referenceId   String?           @map("reference_id")
+  notes         String?
+  movementDate  DateTime          @default(now()) @map("movement_date")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, productId, movementDate])
+  @@map("stock_movements")
+}
+
+// ============================================================================
+// 5. ÜRETİM YÖNETİMİ (BOM / MRP)
+// ============================================================================
+
+enum ProductionStatus {
+  PLANNED
+  COMPLETED
+  CANCELLED
+}
+
+model BomRecipe {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  productId String   @map("product_id")
+  name      String
+  scrapRate Decimal  @default(0) @map("scrap_rate") @db.Decimal(5, 2)
+  notes     String?
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  tenant           Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  items            BomItem[]
+  productionOrders ProductionOrder[]
+
+  @@index([tenantId, productId])
+  @@map("bom_recipes")
+}
+
+model BomItem {
+  id         String  @id @default(cuid())
+  recipeId   String  @map("recipe_id")
+  materialId String  @map("material_id")
+  quantity   Decimal @db.Decimal(18, 4)
+
+  recipe   BomRecipe @relation(fields: [recipeId], references: [id], onDelete: Cascade)
+  material Product   @relation(fields: [materialId], references: [id], onDelete: Restrict)
+
+  @@map("bom_items")
+}
+
+model ProductionOrder {
+  id                String           @id @default(cuid())
+  tenantId          String           @map("tenant_id")
+  recipeId          String           @map("recipe_id")
+  plannedQty        Decimal          @map("planned_qty") @db.Decimal(18, 4)
+  producedQty       Decimal          @default(0) @map("produced_qty") @db.Decimal(18, 4)
+  status            ProductionStatus @default(PLANNED)
+  totalMaterialCost Decimal          @default(0) @map("total_material_cost") @db.Decimal(18, 2)
+  producedAt        DateTime?        @map("produced_at")
+  notes             String?
+  createdAt         DateTime         @default(now()) @map("created_at")
+
+  tenant Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  recipe BomRecipe @relation(fields: [recipeId], references: [id], onDelete: Restrict)
+
+  @@index([tenantId, status])
+  @@map("production_orders")
+}
+
+// ============================================================================
+// 6. TEKLİF, SİPARİŞ, SEVKİYAT, FATURA, AUTO-DRAFT VE E-İŞLEMLER
+// ============================================================================
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  APPROVED
+  REJECTED
+  CONVERTED
+}
+
+enum TradeDirection {
+  SALES
+  PURCHASE
+}
+
+enum OrderStatus {
+  OPEN
+  PARTIAL
+  COMPLETED
+  CANCELLED
+}
+
+enum WaybillStatus {
+  PENDING
+  PARTIAL_INVOICED
+  INVOICED
+}
+
+enum InvoiceType {
+  SALES
+  PURCHASE
+  SALES_RETURN
+  PURCHASE_RETURN
+}
+
+enum InvoiceStatus {
+  DRAFT
+  POSTED
+  PARTIAL_PAID
+  PAID
+  CANCELLED
+}
+
+enum EIntegratorEnv {
+  TEST
+  LIVE
+}
+
+enum EDocumentKind {
+  E_FATURA
+  E_ARSIV
+  E_IRSALIYE
+}
+
+enum EDocumentDirection {
+  OUTBOUND
+  INBOUND
+}
+
+enum EDocumentStatus {
+  QUEUED
+  SENT
+  ACCEPTED
+  REJECTED
+  ERROR
+}
+
+model Quote {
+  id              String      @id @default(cuid())
+  tenantId        String      @map("tenant_id")
+  quoteNumber     String      @map("quote_number")
+  counterpartyId  String      @map("counterparty_id")
+  issueDate       DateTime    @map("issue_date") @db.Date
+  validUntil      DateTime    @map("valid_until") @db.Date
+  status          QuoteStatus @default(DRAFT)
+  rejectionReason String?     @map("rejection_reason")
+  currency        String      @default("TRY")
+  subtotal        Decimal     @default(0) @db.Decimal(18, 2)
+  vatTotal        Decimal     @default(0) @map("vat_total") @db.Decimal(18, 2)
+  totalAmount     Decimal     @default(0) @map("total_amount") @db.Decimal(18, 2)
+  totalCost       Decimal     @default(0) @map("total_cost") @db.Decimal(18, 2)
+  profitMarginPct Decimal     @default(0) @map("profit_margin_pct") @db.Decimal(8, 2)
+  notes           String?
+  createdAt       DateTime    @default(now()) @map("created_at")
+  updatedAt       DateTime    @updatedAt @map("updated_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty Counterparty @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  items        QuoteItem[]
+  invoices     Invoice[]
+
+  @@unique([tenantId, quoteNumber])
+  @@index([tenantId, status])
+  @@map("quotes")
+}
+
+model QuoteItem {
+  id           String  @id @default(cuid())
+  quoteId      String  @map("quote_id")
+  productId    String  @map("product_id")
+  description  String?
+  quantity     Decimal @db.Decimal(18, 4)
+  unitCost     Decimal @default(0) @map("unit_cost") @db.Decimal(18, 4)
+  unitPrice    Decimal @map("unit_price") @db.Decimal(18, 4)
+  discountRate Decimal @default(0) @map("discount_rate") @db.Decimal(5, 2)
+  vatRate      Decimal @default(20) @map("vat_rate") @db.Decimal(5, 2)
+  lineTotal    Decimal @map("line_total") @db.Decimal(18, 2)
+
+  quote   Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("quote_items")
+}
+
+model Order {
+  id             String         @id @default(cuid())
+  tenantId       String         @map("tenant_id")
+  orderNumber    String         @map("order_number")
+  direction      TradeDirection
+  counterpartyId String         @map("counterparty_id")
+  orderDate      DateTime       @map("order_date") @db.Date
+  status         OrderStatus    @default(OPEN)
+  currency       String         @default("TRY")
+  totalAmount    Decimal        @default(0) @map("total_amount") @db.Decimal(18, 2)
+  notes          String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty Counterparty @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  items        OrderItem[]
+  waybills     Waybill[]
+
+  @@unique([tenantId, orderNumber])
+  @@index([tenantId, direction, status])
+  @@map("orders")
+}
+
+model OrderItem {
+  id           String  @id @default(cuid())
+  orderId      String  @map("order_id")
+  productId    String  @map("product_id")
+  quantity     Decimal @db.Decimal(18, 4)
+  unitPrice    Decimal @map("unit_price") @db.Decimal(18, 4)
+  discountRate Decimal @default(0) @map("discount_rate") @db.Decimal(5, 2)
+  vatRate      Decimal @default(20) @map("vat_rate") @db.Decimal(5, 2)
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  product Product @relation(fields: [productId], references: [id], onDelete: Restrict)
+
+  @@map("order_items")
+}
+
+model Waybill {
+  id             String         @id @default(cuid())
+  tenantId       String         @map("tenant_id")
+  waybillNumber  String         @map("waybill_number")
+  direction      TradeDirection
+  counterpartyId String         @map("counterparty_id")
+  orderId        String?        @map("order_id")
+  issueDate      DateTime       @map("issue_date") @db.Date
+  status         WaybillStatus  @default(PENDING)
+  notes          String?
+  createdAt      DateTime       @default(now()) @map("created_at")
+  updatedAt      DateTime       @updatedAt @map("updated_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty Counterparty  @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  order        Order?        @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  items        WaybillItem[]
+  invoices     Invoice[]
+  eDocuments   EDocument[]
+
+  @@unique([tenantId, waybillNumber])
+  @@index([tenantId, direction, status])
+  @@map("waybills")
+}
+
+model WaybillItem {
+  id           String  @id @default(cuid())
+  waybillId    String  @map("waybill_id")
+  productId    String  @map("product_id")
+  shippedQty   Decimal @map("shipped_qty") @db.Decimal(18, 4)
+  invoicedQty  Decimal @default(0) @map("invoiced_qty") @db.Decimal(18, 4)
+  unitPrice    Decimal @map("unit_price") @db.Decimal(18, 4)
+  discountRate Decimal @default(0) @map("discount_rate") @db.Decimal(5, 2)
+  vatRate      Decimal @default(20) @map("vat_rate") @db.Decimal(5, 2)
+
+  waybill      Waybill       @relation(fields: [waybillId], references: [id], onDelete: Cascade)
+  product      Product       @relation(fields: [productId], references: [id], onDelete: Restrict)
+  invoiceItems InvoiceItem[]
+
+  @@map("waybill_items")
+}
+
+model Invoice {
+  id             String        @id @default(cuid())
+  tenantId       String        @map("tenant_id")
+  invoiceNumber  String        @map("invoice_number")
+  type           InvoiceType
+  counterpartyId String        @map("counterparty_id")
+  waybillId      String?       @map("waybill_id")
+  quoteId        String?       @map("quote_id")
+  issueDate      DateTime      @map("issue_date") @db.Date
+  dueDate        DateTime?     @map("due_date") @db.Date
+  currency       String        @default("TRY")
+  exchangeRate   Decimal       @default(1) @map("exchange_rate") @db.Decimal(18, 6)
+  subtotal       Decimal       @default(0) @db.Decimal(18, 2)
+  discountTotal  Decimal       @default(0) @map("discount_total") @db.Decimal(18, 2)
+  vatTotal       Decimal       @default(0) @map("vat_total") @db.Decimal(18, 2)
+  grandTotal     Decimal       @default(0) @map("grand_total") @db.Decimal(18, 2)
+  paidAmount     Decimal       @default(0) @map("paid_amount") @db.Decimal(18, 2)
+  status         InvoiceStatus @default(POSTED)
+  notes          String?
+  createdAt      DateTime      @default(now()) @map("created_at")
+  updatedAt      DateTime      @updatedAt @map("updated_at")
+
+  tenant       Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty Counterparty           @relation(fields: [counterpartyId], references: [id], onDelete: Restrict)
+  waybill      Waybill?               @relation(fields: [waybillId], references: [id], onDelete: SetNull)
+  quote        Quote?                 @relation(fields: [quoteId], references: [id], onDelete: SetNull)
+  items        InvoiceItem[]
+  transactions FinancialTransaction[]
+  eDocuments   EDocument[]
+
+  @@unique([tenantId, invoiceNumber])
+  @@index([tenantId, type, issueDate])
+  @@map("invoices")
+}
+
+model InvoiceItem {
+  id            String  @id @default(cuid())
+  invoiceId     String  @map("invoice_id")
+  productId     String  @map("product_id")
+  waybillItemId String? @map("waybill_item_id")
+  description   String?
+  quantity      Decimal @db.Decimal(18, 4)
+  unitPrice     Decimal @map("unit_price") @db.Decimal(18, 4)
+  discountRate  Decimal @default(0) @map("discount_rate") @db.Decimal(5, 2)
+  vatRate       Decimal @default(20) @map("vat_rate") @db.Decimal(5, 2)
+  lineTotal     Decimal @map("line_total") @db.Decimal(18, 2)
+
+  invoice     Invoice      @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+  product     Product      @relation(fields: [productId], references: [id], onDelete: Restrict)
+  waybillItem WaybillItem? @relation(fields: [waybillItemId], references: [id], onDelete: SetNull)
+
+  @@map("invoice_items")
+}
+
+model InvoiceDraft {
+  id        String      @id @default(cuid())
+  tenantId  String      @map("tenant_id")
+  userId    String      @map("user_id")
+  title     String
+  type      InvoiceType
+  payload   Json
+  createdAt DateTime    @default(now()) @map("created_at")
+  updatedAt DateTime    @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, userId, updatedAt])
+  @@map("invoice_drafts")
+}
+
+model EIntegratorConfig {
+  id              String         @id @default(cuid())
+  tenantId        String         @map("tenant_id")
+  provider        String
+  environment     EIntegratorEnv @default(TEST)
+  apiUrl          String         @map("api_url")
+  username        String
+  encryptedSecret String         @map("encrypted_secret")
+  invoiceSeries   String         @default("FTR") @map("invoice_series")
+  waybillSeries   String         @default("IRS") @map("waybill_series")
+  isActive        Boolean        @default(true) @map("is_active")
+  updatedAt       DateTime       @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@map("e_integrator_configs")
+}
+
+model EDocument {
+  id          String             @id @default(cuid())
+  tenantId    String             @map("tenant_id")
+  invoiceId   String?            @map("invoice_id")
+  waybillId   String?            @map("waybill_id")
+  kind        EDocumentKind
+  direction   EDocumentDirection @default(OUTBOUND)
+  ettn        String
+  envelopeId  String?            @map("envelope_id")
+  status      EDocumentStatus    @default(QUEUED)
+  rawResponse String?            @map("raw_response")
+  sentAt      DateTime?          @map("sent_at")
+  createdAt   DateTime           @default(now()) @map("created_at")
+
+  tenant  Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  invoice Invoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  waybill Waybill? @relation(fields: [waybillId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, ettn])
+  @@index([tenantId, kind, status])
+  @@map("e_documents")
+}
+
+// ============================================================================
+// 7. PERSONEL, BORDRO, ÇALIŞMA TAKVİMİ, PUANTAJ VE İZİN
+// ============================================================================
+
+enum EmployeePaymentType {
+  SALARY
+  ADVANCE
+  BONUS
+}
+
+enum AttendanceStatus {
+  WORKED
+  HOLIDAY
+  ANNUAL_LEAVE
+  SICK_LEAVE
+  ABSENT
+}
+
+enum LeaveType {
+  ANNUAL
+  SICK
+  EXCUSE
+  UNPAID
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model Employee {
+  id               String   @id @default(cuid())
+  tenantId         String   @map("tenant_id")
+  firstName        String   @map("first_name")
+  lastName         String   @map("last_name")
+  title            String?
+  email            String?
+  phone            String?
+  hireDate         DateTime @map("hire_date") @db.Date
+  netSalary        Decimal  @default(0) @map("net_salary") @db.Decimal(18, 2)
+  leaveCarryOver   Decimal  @default(0) @map("leave_carry_over") @db.Decimal(5, 2)
+  leaveBalanceDays Decimal  @default(0) @map("leave_balance_days") @db.Decimal(5, 2)
+  isActive         Boolean  @default(true) @map("is_active")
+  createdAt        DateTime @default(now()) @map("created_at")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  tenant           Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  payments         EmployeePayment[]
+  attendance       AttendanceRecord[]
+  leaves           LeaveRecord[]
+  assetAssignments AssetAssignment[]
+
+  @@index([tenantId, isActive])
+  @@map("employees")
+}
+
+model EmployeePayment {
+  id             String              @id @default(cuid())
+  tenantId       String              @map("tenant_id")
+  employeeId     String              @map("employee_id")
+  type           EmployeePaymentType @default(SALARY)
+  amount         Decimal             @db.Decimal(18, 2)
+  paymentDate    DateTime            @map("payment_date") @db.Date
+  method         PaymentMethod       @default(EFT_WIRE)
+  cashRegisterId String?             @map("cash_register_id")
+  bankAccountId  String?             @map("bank_account_id")
+  notes          String?
+  createdAt      DateTime            @default(now()) @map("created_at")
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee     Employee      @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+  cashRegister CashRegister? @relation(fields: [cashRegisterId], references: [id], onDelete: SetNull)
+  bankAccount  BankAccount?  @relation(fields: [bankAccountId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, employeeId, paymentDate])
+  @@map("employee_payments")
+}
+
+model WorkScheduleConfig {
+  id                 String   @id @default(cuid())
+  tenantId           String   @unique @map("tenant_id")
+  workDays           Json     @map("work_days")
+  dailyHours         Decimal  @default(8) @map("daily_hours") @db.Decimal(4, 2)
+  breakMinutes       Int      @default(60) @map("break_minutes")
+  overtimeMultiplier Decimal  @default(1.5) @map("overtime_multiplier") @db.Decimal(4, 2)
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("work_schedule_configs")
+}
+
+model Holiday {
+  id        String   @id @default(cuid())
+  tenantId  String   @map("tenant_id")
+  date      DateTime @db.Date
+  name      String
+  isFullDay Boolean  @default(true) @map("is_full_day")
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, date])
+  @@index([tenantId, date])
+  @@map("holidays")
+}
+
+model AttendanceRecord {
+  id            String           @id @default(cuid())
+  tenantId      String           @map("tenant_id")
+  employeeId    String           @map("employee_id")
+  date          DateTime         @db.Date
+  status        AttendanceStatus @default(WORKED)
+  workedHours   Decimal          @default(8) @map("worked_hours") @db.Decimal(4, 2)
+  overtimeHours Decimal          @default(0) @map("overtime_hours") @db.Decimal(4, 2)
+  notes         String?
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, employeeId, date])
+  @@index([tenantId, date])
+  @@map("attendance_records")
+}
+
+model LeaveRecord {
+  id         String      @id @default(cuid())
+  tenantId   String      @map("tenant_id")
+  employeeId String      @map("employee_id")
+  startDate  DateTime    @map("start_date") @db.Date
+  endDate    DateTime    @map("end_date") @db.Date
+  daysCount  Decimal     @map("days_count") @db.Decimal(5, 2)
+  leaveType  LeaveType   @default(ANNUAL) @map("leave_type")
+  status     LeaveStatus @default(APPROVED)
+  notes      String?
+  createdAt  DateTime    @default(now()) @map("created_at")
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  employee Employee @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, employeeId])
+  @@map("leave_records")
+}
+
+// ============================================================================
+// 8. ŞİRKET VARLIKLARI (FİLO VE DEMİRBAŞ ZİMMET)
+// ============================================================================
+
+enum AssetStatus {
+  IN_STOCK
+  ASSIGNED
+  SCRAPPED
+}
+
+enum AssetAssignmentAction {
+  ASSIGN
+  TRANSFER
+  RETURN
+  SCRAP
+}
+
+model Vehicle {
+  id                  String    @id @default(cuid())
+  tenantId            String    @map("tenant_id")
+  plate               String
+  brandModel          String    @map("brand_model")
+  year                Int?
+  currentKm           Int       @default(0) @map("current_km")
+  trafficInsuranceDue DateTime? @map("traffic_insurance_due") @db.Date
+  kaskoDue            DateTime? @map("kasko_due") @db.Date
+  inspectionDue       DateTime? @map("inspection_due") @db.Date
+  isActive            Boolean   @default(true) @map("is_active")
+  createdAt           DateTime  @default(now()) @map("created_at")
+
+  tenant       Tenant               @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  maintenances VehicleMaintenance[]
+
+  @@unique([tenantId, plate])
+  @@index([tenantId])
+  @@map("vehicles")
+}
+
+model VehicleMaintenance {
+  id              String   @id @default(cuid())
+  tenantId        String   @map("tenant_id")
+  vehicleId       String   @map("vehicle_id")
+  maintenanceDate DateTime @map("maintenance_date") @db.Date
+  kmAtService     Int      @map("km_at_service")
+  cost            Decimal  @default(0) @db.Decimal(18, 2)
+  serviceProvider String?  @map("service_provider")
+  description     String?
+  createdAt       DateTime @default(now()) @map("created_at")
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  vehicle Vehicle @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, vehicleId])
+  @@map("vehicle_maintenances")
+}
+
+model Asset {
+  id            String      @id @default(cuid())
+  tenantId      String      @map("tenant_id")
+  code          String
+  name          String
+  category      String?
+  serialNumber  String?     @map("serial_number")
+  purchaseDate  DateTime?   @map("purchase_date") @db.Date
+  purchasePrice Decimal     @default(0) @map("purchase_price") @db.Decimal(18, 2)
+  status        AssetStatus @default(IN_STOCK)
+  createdAt     DateTime    @default(now()) @map("created_at")
+
+  tenant      Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignments AssetAssignment[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, status])
+  @@map("assets")
+}
+
+model AssetAssignment {
+  id         String                @id @default(cuid())
+  tenantId   String                @map("tenant_id")
+  assetId    String                @map("asset_id")
+  employeeId String?               @map("employee_id")
+  action     AssetAssignmentAction
+  actionDate DateTime              @default(now()) @map("action_date")
+  notes      String?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  asset    Asset     @relation(fields: [assetId], references: [id], onDelete: Cascade)
+  employee Employee? @relation(fields: [employeeId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, assetId, actionDate])
+  @@map("asset_assignments")
+}

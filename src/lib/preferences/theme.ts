@@ -28,6 +28,54 @@ export const THEME_PRESET_OPTIONS = [
     },
   },
   {
+    label: "BST Fusion",
+    value: "bst-fusion",
+    primary: {
+      light: "oklch(0.546 0.215 262.88)",
+      dark: "oklch(0.64 0.195 260)",
+    },
+  },
+  {
+    label: "Emerald",
+    value: "emerald",
+    primary: {
+      light: "oklch(0.55 0.155 162)",
+      dark: "oklch(0.68 0.16 162)",
+    },
+  },
+  {
+    label: "Midnight Dark",
+    value: "midnight-dark",
+    primary: {
+      light: "oklch(0.45 0.17 264)",
+      dark: "oklch(0.66 0.195 262)",
+    },
+  },
+  {
+    label: "Ocean Blue",
+    value: "ocean-blue",
+    primary: {
+      light: "oklch(0.56 0.165 224)",
+      dark: "oklch(0.68 0.155 218)",
+    },
+  },
+  {
+    label: "Royal Purple",
+    value: "royal-purple",
+    primary: {
+      light: "oklch(0.54 0.22 292)",
+      dark: "oklch(0.68 0.195 292)",
+    },
+  },
+  {
+    label: "Silver Light",
+    value: "silver-light",
+    primary: {
+      light: "oklch(0.36 0.025 250)",
+      dark: "oklch(0.84 0.01 250)",
+    },
+  },
+  {
     label: "Soft Pop",
     value: "soft-pop",
     primary: {

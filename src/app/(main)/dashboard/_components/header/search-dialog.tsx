@@ -22,6 +22,7 @@ import { sidebarItems } from "@/navigation/sidebar/sidebar-items";
 
 type SearchItem = {
   id: string;
+  moduleId: string;
   group: string;
   label: string;
   url: string;
@@ -33,18 +34,19 @@ type SearchItem = {
 const sidebarGroupLabels = new Set(sidebarItems.flatMap((group) => (group.label ? [group.label] : [])));
 
 function getSubItemGroup(groupLabel: string | undefined, itemTitle: string) {
-  return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? "Other") : itemTitle;
+  return sidebarGroupLabels.has(itemTitle) ? (groupLabel ?? "Diğer") : itemTitle;
 }
 
-const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
+const allSearchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   group.items.flatMap((item) => {
     if (item.subItems) {
       return item.subItems.map((sub) => ({
         id: sub.id,
+        moduleId: item.id,
         group: getSubItemGroup(group.label, item.title),
         label: sub.title,
         url: sub.url,
-        icon: item.icon,
+        icon: sub.icon ?? item.icon,
         disabled: sub.disabled,
         newTab: sub.newTab,
       }));
@@ -52,7 +54,8 @@ const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
     return [
       {
         id: item.id,
-        group: group.label ?? "Other",
+        moduleId: item.id,
+        group: group.label ?? "Diğer",
         label: item.title,
         url: item.url,
         icon: item.icon,
@@ -63,12 +66,6 @@ const searchItems: SearchItem[] = sidebarItems.flatMap((group) =>
   }),
 );
 
-function getAvailableItems(items: SearchItem[]) {
-  return items.filter((item) => !item.disabled && !item.url.includes("coming-soon"));
-}
-
-const recommendations = getAvailableItems(searchItems);
-
 function groupBy(items: SearchItem[]) {
   const groups = [...new Set(items.map((item) => item.group))];
   return groups.map((group) => ({
@@ -77,14 +74,19 @@ function groupBy(items: SearchItem[]) {
   }));
 }
 
-export function SearchDialog() {
+export function SearchDialog({ hiddenModules = [] }: { hiddenModules?: readonly string[] }) {
   const [open, setOpen] = React.useState(false);
   const [query, setQuery] = React.useState("");
   const router = useRouter();
 
+  const visibleItems = React.useMemo(
+    () => allSearchItems.filter((item) => !item.disabled && !hiddenModules.includes(item.moduleId)),
+    [hiddenModules],
+  );
+
   React.useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.key === "j" && (e.metaKey || e.ctrlKey)) {
+      if ((e.key.toLowerCase() === "k" || e.key.toLowerCase() === "j") && (e.metaKey || e.ctrlKey)) {
         e.preventDefault();
         setOpen((prev) => !prev);
       }
@@ -138,17 +140,17 @@ export function SearchDialog() {
         className="text-muted-foreground px-0! font-normal hover:no-underline"
       >
         <Search data-icon="inline-start" />
-        Search
+        <span className="hidden sm:inline">Hızlı Ara</span>
         <kbd className="bg-muted inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium select-none">
-          <span className="text-xs">⌘</span>J
+          <span className="text-xs">⌘</span>K
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>
         <Command>
-          <CommandInput placeholder="Search dashboards, users, and more…" value={query} onValueChange={setQuery} />
+          <CommandInput placeholder="Modül, ekran veya işlem ara…" value={query} onValueChange={setQuery} />
           <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
-            {query ? renderGroups(searchItems) : renderGroups(recommendations)}
+            <CommandEmpty>Sonuç bulunamadı.</CommandEmpty>
+            {renderGroups(visibleItems)}
           </CommandList>
         </Command>
       </CommandDialog>

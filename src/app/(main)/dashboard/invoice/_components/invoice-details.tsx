@@ -3,7 +3,7 @@ import * as React from "react";
 import { format, parseISO } from "date-fns";
 import { tr } from "date-fns/locale";
 import { CalendarIcon, Hash } from "lucide-react";
-import { Controller, useFormContext } from "react-hook-form";
+import { Controller, useFormContext, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
@@ -12,7 +12,7 @@ import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/in
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
-import type { InvoiceFormValues } from "./data";
+import { type InvoiceFormValues, needsExternalNumber } from "./data";
 
 const dateFields: Array<{
   id: string;
@@ -32,32 +32,55 @@ const dateFields: Array<{
 ];
 
 export function InvoiceDetails() {
-  const { control, register } = useFormContext<InvoiceFormValues>();
+  const {
+    control,
+    register,
+    formState: { errors },
+  } = useFormContext<InvoiceFormValues>();
+  const invoiceType = useWatch({ control, name: "invoiceType" }) ?? "SALES";
 
   return (
     <section className="flex flex-col gap-3">
       <FieldGroup>
         <div className="grid gap-3 md:grid-cols-[1.3fr_1fr_0.7fr]">
-          <Field className="gap-1">
-            <FieldLabel className="text-caption" htmlFor="reference-number">
-              Fatura / Referans No
-            </FieldLabel>
-            <InputGroup>
-              <InputGroupInput id="reference-number" {...register("referenceNumber")} />
-              <InputGroupAddon align="inline-end">
-                <Hash />
-              </InputGroupAddon>
-            </InputGroup>
-          </Field>
-
+          {needsExternalNumber(invoiceType) ? (
+            <Field className="gap-1" data-invalid={Boolean(errors.referenceNumber) || undefined}>
+              <FieldLabel className="text-caption" htmlFor="reference-number">
+                Belge No (karşı tarafın)
+              </FieldLabel>
+              <InputGroup>
+                <InputGroupInput
+                  id="reference-number"
+                  placeholder="Örn: ABC2026000000123"
+                  aria-invalid={Boolean(errors.referenceNumber)}
+                  {...register("referenceNumber")}
+                />
+                <InputGroupAddon align="inline-end">
+                  <Hash />
+                </InputGroupAddon>
+              </InputGroup>
+              {errors.referenceNumber?.message ? (
+                <p className="text-destructive text-caption">{errors.referenceNumber.message}</p>
+              ) : null}
+            </Field>
+          ) : (
+            <Field className="gap-1">
+              <FieldLabel className="text-caption">Fatura No</FieldLabel>
+              <p className="text-muted-foreground text-body flex h-9 items-center rounded-md border border-dashed px-3">
+                Kayıtta seriden otomatik verilir
+              </p>
+            </Field>
+          )}
           <Controller
             control={control}
             name="invoiceType"
             render={({ field }) => (
               <Field className="gap-1">
-                <FieldLabel className="text-caption">Fatura Türü</FieldLabel>
+                <FieldLabel className="text-caption" htmlFor="invoice-type">
+                  Fatura Türü
+                </FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="invoice-type" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
@@ -78,9 +101,11 @@ export function InvoiceDetails() {
             name="currency"
             render={({ field }) => (
               <Field className="gap-1">
-                <FieldLabel className="text-caption">Para Birimi</FieldLabel>
+                <FieldLabel className="text-caption" htmlFor="invoice-currency">
+                  Para Birimi
+                </FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="invoice-currency" className="w-full">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>

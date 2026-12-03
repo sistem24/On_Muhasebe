@@ -6,14 +6,15 @@ import { z } from "zod";
 
 import {
   AuditAction,
-  InvoiceStatus,
-  InvoiceType,
   OrderStatus,
   QuoteStatus,
   StockMovementType,
   type TradeDirection,
   WaybillStatus,
 } from "@/generated/prisma/client";
+import { InvoiceCalcError } from "@/lib/accounting/invoice-calc";
+import { AccountingError, type PostInvoiceLine, postInvoice } from "@/lib/accounting/invoice-posting";
+import { dec } from "@/lib/accounting/money";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
@@ -65,7 +66,8 @@ const waybillSchema = z.object({
 
 const partialInvoiceSchema = z.object({
   waybillId: z.string().min(1),
-  invoiceNumber: z.string().min(2, "Fatura numarası zorunludur."),
+  /** Alış irsaliyesinde tedarikçinin fatura numarası; satışta seriden otomatik verilir. */
+  invoiceNumber: z.string().max(40).optional(),
   lines: z
     .array(
       z.object({
@@ -187,64 +189,27 @@ export async function convertQuoteToInvoiceAction(quoteId: string) {
     await prisma.$transaction(async (tx) => {
       const quote = await tx.quote.findFirst({
         where: { id: quoteId, tenantId: ctx.tenant.id },
-        include: { items: { include: { product: true } } },
+        include: { items: true },
       });
-      if (!quote) throw new Error("Teklif bulunamadı.");
-      if (quote.status === QuoteStatus.CONVERTED) throw new Error("Bu teklif zaten faturaya dönüştürülmüş.");
+      if (!quote) throw new AccountingError("Teklif bulunamadı.");
+      if (quote.status === QuoteStatus.CONVERTED) throw new AccountingError("Bu teklif zaten faturaya dönüştürülmüş.");
 
-      const invoiceNumber = `FTR-${quote.quoteNumber}`;
-      const invoice = await tx.invoice.create({
-        data: {
-          tenantId: ctx.tenant.id,
-          invoiceNumber,
-          type: InvoiceType.SALES,
-          counterpartyId: quote.counterpartyId,
-          quoteId: quote.id,
-          issueDate: new Date(),
-          currency: quote.currency,
-          subtotal: quote.subtotal,
-          discountTotal: 0,
-          vatTotal: quote.vatTotal,
-          grandTotal: quote.totalAmount,
-          status: InvoiceStatus.POSTED,
-          notes: `${quote.quoteNumber} teklifinden dönüştürüldü`,
-          items: {
-            create: quote.items.map((item) => ({
-              productId: item.productId,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              discountRate: item.discountRate,
-              vatRate: item.vatRate,
-              lineTotal: item.lineTotal,
-            })),
-          },
-        },
-      });
-
-      for (const item of quote.items) {
-        if (item.product.kind === "SERVICE") continue;
-        const qty = Number(item.quantity);
-        await tx.product.update({
-          where: { id: item.productId, tenantId: ctx.tenant.id },
-          data: { stockQuantity: { decrement: qty } },
-        });
-        await tx.stockMovement.create({
-          data: {
-            tenantId: ctx.tenant.id,
-            productId: item.productId,
-            type: StockMovementType.SALE,
-            quantity: -qty,
-            unitCost: item.unitPrice,
-            referenceType: "INVOICE",
-            referenceId: invoice.id,
-            notes: `${invoiceNumber} (Tekliften)`,
-          },
-        });
-      }
-
-      await tx.counterparty.update({
-        where: { id: quote.counterpartyId, tenantId: ctx.tenant.id },
-        data: { balance: { increment: Number(quote.totalAmount) } },
+      const { invoice } = await postInvoice(tx, {
+        tenantId: ctx.tenant.id,
+        kind: "SALES",
+        counterpartyId: quote.counterpartyId,
+        quoteId: quote.id,
+        issueDate: new Date(),
+        currency: quote.currency,
+        exchangeRate: 1,
+        notes: `${quote.quoteNumber} teklifinden dönüştürüldü`,
+        lines: quote.items.map((item) => ({
+          productId: item.productId,
+          quantity: item.quantity.toString(),
+          unitPrice: item.unitPrice.toString(),
+          discountRate: item.discountRate.toString(),
+          vatRate: item.vatRate.toString(),
+        })),
       });
 
       await tx.quote.update({
@@ -258,11 +223,11 @@ export async function convertQuoteToInvoiceAction(quoteId: string) {
         module: "quotes",
         action: AuditAction.CREATE,
         recordId: invoice.id,
-        summary: `${quote.quoteNumber} teklifi faturaya dönüştürüldü: ${invoiceNumber}`,
+        summary: `${quote.quoteNumber} teklifi faturaya dönüştürüldü: ${invoice.invoiceNumber}`,
       });
     });
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Faturaya dönüştürülemedi." };
+    return { ok: false as const, error: accountingMessage(err, "Faturaya dönüştürülemedi.") };
   }
 
   revalidatePath("/dashboard/logistics");
@@ -417,49 +382,30 @@ export async function invoiceWaybillPartialAction(input: z.infer<typeof partialI
         where: { id: data.waybillId, tenantId: ctx.tenant.id },
         include: { items: true },
       });
-      if (!waybill) throw new Error("İrsaliye bulunamadı.");
+      if (!waybill) throw new AccountingError("İrsaliye bulunamadı.");
 
       const itemMap = new Map(waybill.items.map((i) => [i.id, i]));
-      let subtotal = 0;
-      let vatTotal = 0;
-      const invoiceItemsData: Array<{
-        productId: string;
-        waybillItemId: string;
-        quantity: number;
-        unitPrice: number;
-        discountRate: number;
-        vatRate: number;
-        lineTotal: number;
-      }> = [];
+      const lines: PostInvoiceLine[] = [];
 
       for (const reqLine of data.lines) {
         if (reqLine.invoiceQty <= 0) continue;
         const wbItem = itemMap.get(reqLine.waybillItemId);
-        if (!wbItem) throw new Error("İrsaliye kalemi bulunamadı.");
+        if (!wbItem) throw new AccountingError("İrsaliye kalemi bulunamadı.");
 
-        const remaining = Number(wbItem.shippedQty) - Number(wbItem.invoicedQty);
-        if (reqLine.invoiceQty > remaining) {
-          throw new Error(`Faturalandırılacak miktar bekleyen miktardan (${remaining}) büyük olamaz.`);
+        const remaining = dec(wbItem.shippedQty).minus(dec(wbItem.invoicedQty));
+        if (dec(reqLine.invoiceQty).gt(remaining)) {
+          throw new AccountingError(
+            `Faturalandırılacak miktar bekleyen miktardan (${remaining.toFixed(2)}) büyük olamaz.`,
+          );
         }
 
-        const unitPrice = Number(wbItem.unitPrice);
-        const vatRate = Number(wbItem.vatRate);
-        const discountRate = Number(wbItem.discountRate);
-        const net = reqLine.invoiceQty * unitPrice * (1 - discountRate / 100);
-        const vat = net * (vatRate / 100);
-        const lineTotal = net + vat;
-
-        subtotal += net;
-        vatTotal += vat;
-
-        invoiceItemsData.push({
+        lines.push({
           productId: wbItem.productId,
           waybillItemId: wbItem.id,
           quantity: reqLine.invoiceQty,
-          unitPrice,
-          discountRate,
-          vatRate,
-          lineTotal,
+          unitPrice: wbItem.unitPrice.toString(),
+          discountRate: wbItem.discountRate.toString(),
+          vatRate: wbItem.vatRate.toString(),
         });
 
         await tx.waybillItem.update({
@@ -468,46 +414,30 @@ export async function invoiceWaybillPartialAction(input: z.infer<typeof partialI
         });
       }
 
-      if (invoiceItemsData.length === 0) {
-        throw new Error("Faturalandırılacak miktar sıfırdan büyük olmalıdır.");
+      if (lines.length === 0) {
+        throw new AccountingError("Faturalandırılacak miktar sıfırdan büyük olmalıdır.");
       }
 
-      const grandTotal = subtotal + vatTotal;
-      const invoiceType = waybill.direction === "SALES" ? InvoiceType.SALES : InvoiceType.PURCHASE;
-
-      const invoice = await tx.invoice.create({
-        data: {
-          tenantId: ctx.tenant.id,
-          invoiceNumber: data.invoiceNumber.trim().toUpperCase(),
-          type: invoiceType,
-          counterpartyId: waybill.counterpartyId,
-          waybillId: waybill.id,
-          issueDate: new Date(),
-          currency: "TRY",
-          subtotal,
-          discountTotal: 0,
-          vatTotal,
-          grandTotal,
-          status: InvoiceStatus.POSTED,
-          notes: `${waybill.waybillNumber} irsaliyesinden kısmi/tam faturalandırma`,
-          items: { create: invoiceItemsData },
-        },
-      });
-
-      const balanceDelta = waybill.direction === "SALES" ? grandTotal : -grandTotal;
-      await tx.counterparty.update({
-        where: { id: waybill.counterpartyId, tenantId: ctx.tenant.id },
-        data: { balance: { increment: balanceDelta } },
+      // Stok irsaliyeyle zaten hareket etti; fatura yalnızca cari ve belge etkisi yaratır.
+      const { invoice } = await postInvoice(tx, {
+        tenantId: ctx.tenant.id,
+        kind: waybill.direction === "SALES" ? "SALES" : "PURCHASE",
+        counterpartyId: waybill.counterpartyId,
+        waybillId: waybill.id,
+        issueDate: new Date(),
+        currency: "TRY",
+        externalNumber: data.invoiceNumber,
+        notes: `${waybill.waybillNumber} irsaliyesinden faturalandırma`,
+        lines,
+        skipStock: true,
       });
 
       const updatedItems = await tx.waybillItem.findMany({ where: { waybillId: waybill.id } });
-      const allInvoiced = updatedItems.every((it) => Number(it.invoicedQty) >= Number(it.shippedQty));
-      const anyInvoiced = updatedItems.some((it) => Number(it.invoicedQty) > 0);
-      const nextStatus = allInvoiced
-        ? WaybillStatus.INVOICED
-        : anyInvoiced
-          ? WaybillStatus.PARTIAL_INVOICED
-          : WaybillStatus.PENDING;
+      const allInvoiced = updatedItems.every((it) => dec(it.invoicedQty).gte(dec(it.shippedQty)));
+      const anyInvoiced = updatedItems.some((it) => dec(it.invoicedQty).gt(0));
+      let nextStatus: WaybillStatus = WaybillStatus.PENDING;
+      if (allInvoiced) nextStatus = WaybillStatus.INVOICED;
+      else if (anyInvoiced) nextStatus = WaybillStatus.PARTIAL_INVOICED;
 
       await tx.waybill.update({
         where: { id: waybill.id, tenantId: ctx.tenant.id },
@@ -524,11 +454,17 @@ export async function invoiceWaybillPartialAction(input: z.infer<typeof partialI
       });
     });
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Kısmi faturalandırma başarısız." };
+    return { ok: false as const, error: accountingMessage(err, "Faturalandırma başarısız.") };
   }
 
   revalidatePath("/dashboard/logistics");
   revalidatePath("/dashboard/invoice");
   revalidatePath("/dashboard/crm");
   return { ok: true as const };
+}
+
+function accountingMessage(err: unknown, fallback: string): string {
+  if (err instanceof AccountingError || err instanceof InvoiceCalcError) return err.message;
+  console.error(fallback, err);
+  return fallback;
 }

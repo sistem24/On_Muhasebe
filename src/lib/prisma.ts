@@ -44,6 +44,7 @@ const TENANT_SCOPED_MODELS = new Set([
   "VehicleMaintenance",
   "Asset",
   "AssetAssignment",
+  "DocumentSequence",
 ]);
 
 const WHERE_OPERATIONS = new Set([

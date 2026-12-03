@@ -8,10 +8,11 @@ import {
   AuditAction,
   type CounterpartyType,
   FinancialTxType,
-  InvoiceStatus,
   type PaymentMethod,
   type ReconciliationStatus,
 } from "@/generated/prisma/client";
+import { AccountingError, applyPaymentToInvoice } from "@/lib/accounting/invoice-posting";
+import { money } from "@/lib/accounting/money";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
@@ -110,48 +111,63 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
       const counterparty = await tx.counterparty.findFirst({
         where: { id: data.counterpartyId, tenantId: ctx.tenant.id },
       });
-      if (!counterparty) throw new Error("Cari kart bulunamadı.");
+      if (!counterparty) throw new AccountingError("Cari kart bulunamadı.");
+      if (counterparty.currency !== data.currency) {
+        throw new AccountingError(
+          `Cari hesap ${counterparty.currency} cinsinden; ${data.currency} işlem bu cariye kaydedilemez.`,
+        );
+      }
+      const amount = money(data.amount);
+      const signed = data.direction === "COLLECTION" ? amount : amount.negated();
 
       if (data.method === "CASH" && data.cashRegisterId) {
         const cash = await tx.cashRegister.findFirst({
           where: { id: data.cashRegisterId, tenantId: ctx.tenant.id },
         });
-        if (!cash) throw new Error("Kasa bulunamadı.");
+        if (!cash) throw new AccountingError("Kasa bulunamadı.");
+        if (cash.currency !== data.currency) throw new AccountingError(`Seçilen kasa ${cash.currency} cinsinden.`);
         await tx.cashRegister.update({
           where: { id: cash.id, tenantId: ctx.tenant.id },
-          data: { balance: { increment: data.direction === "COLLECTION" ? data.amount : -data.amount } },
+          data: { balance: { increment: signed.toFixed(2) } },
         });
       } else if (data.bankAccountId) {
         const bank = await tx.bankAccount.findFirst({
           where: { id: data.bankAccountId, tenantId: ctx.tenant.id },
         });
-        if (!bank) throw new Error("Banka hesabı bulunamadı.");
+        if (!bank) throw new AccountingError("Banka hesabı bulunamadı.");
+        if (bank.currency !== data.currency)
+          throw new AccountingError(`Seçilen banka hesabı ${bank.currency} cinsinden.`);
         await tx.bankAccount.update({
           where: { id: bank.id, tenantId: ctx.tenant.id },
-          data: { balance: { increment: data.direction === "COLLECTION" ? data.amount : -data.amount } },
+          data: { balance: { increment: signed.toFixed(2) } },
         });
       }
 
       // Alacak bakiyesi (+) iken tahsilat düşer (-), ödeme (+) artırır
-      const balanceDelta = data.direction === "COLLECTION" ? -data.amount : data.amount;
       await tx.counterparty.update({
         where: { id: counterparty.id, tenantId: ctx.tenant.id },
-        data: { balance: { increment: balanceDelta } },
+        data: { balance: { increment: signed.negated().toFixed(2) } },
       });
 
       if (data.invoiceId) {
         const invoice = await tx.invoice.findFirst({
           where: { id: data.invoiceId, tenantId: ctx.tenant.id, counterpartyId: counterparty.id },
         });
-        if (invoice) {
-          const nextPaid = Number(invoice.paidAmount) + data.amount;
-          const grand = Number(invoice.grandTotal);
-          const nextStatus = nextPaid >= grand ? InvoiceStatus.PAID : InvoiceStatus.PARTIAL_PAID;
-          await tx.invoice.update({
-            where: { id: invoice.id, tenantId: ctx.tenant.id },
-            data: { paidAmount: nextPaid, status: nextStatus },
-          });
+        if (!invoice) throw new AccountingError("Fatura bulunamadı.");
+        if (invoice.currency !== data.currency) {
+          throw new AccountingError(`Fatura ${invoice.currency} cinsinden; tahsilat/ödeme de aynı dövizde olmalı.`);
         }
+        const expectsCollection = invoice.type === "SALES" || invoice.type === "PURCHASE_RETURN";
+        if (expectsCollection !== (data.direction === "COLLECTION")) {
+          throw new AccountingError(
+            expectsCollection ? "Bu fatura için tahsilat girilmelidir." : "Bu fatura için ödeme girilmelidir.",
+          );
+        }
+        const next = applyPaymentToInvoice(invoice, amount.toFixed(2));
+        await tx.invoice.update({
+          where: { id: invoice.id, tenantId: ctx.tenant.id },
+          data: next,
+        });
       }
 
       const created = await tx.financialTransaction.create({
@@ -159,7 +175,7 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
           tenantId: ctx.tenant.id,
           type: data.direction === "COLLECTION" ? FinancialTxType.COLLECTION : FinancialTxType.PAYMENT,
           method: data.method as PaymentMethod,
-          amount: data.amount,
+          amount: amount.toFixed(2),
           currency: data.currency,
           cashRegisterId: data.method === "CASH" ? data.cashRegisterId : null,
           bankAccountId: data.method !== "CASH" ? data.bankAccountId : null,
@@ -181,7 +197,9 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
       });
     });
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "İşlem kaydedilemedi." };
+    if (err instanceof AccountingError) return { ok: false as const, error: err.message };
+    console.error("Cari tahsilat/ödeme hatası", err);
+    return { ok: false as const, error: "İşlem kaydedilemedi." };
   }
 
   revalidatePath("/dashboard/crm");

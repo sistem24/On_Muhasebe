@@ -27,12 +27,11 @@ import { quickCreateCounterpartyAction } from "./actions";
 import type { InvoiceFormValues, InvoiceToDetails } from "./data";
 
 interface ClientSelectorProps {
-  dbReady: boolean;
   clients: InvoiceToDetails[];
   onClientCreated: (client: InvoiceToDetails) => void;
 }
 
-export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSelectorProps) {
+export function ClientSelector({ clients, onClientCreated }: ClientSelectorProps) {
   const { control, setValue } = useFormContext<InvoiceFormValues>();
   const [open, setOpen] = React.useState(false);
   const [isPending, startTransition] = React.useTransition();
@@ -46,28 +45,6 @@ export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSele
     e.preventDefault();
     if (!newName.trim()) {
       toast.error("Cari unvanı giriniz.");
-      return;
-    }
-
-    if (!dbReady) {
-      const previewClient: InvoiceToDetails = {
-        id: `preview-${Date.now()}`,
-        name: newName.trim(),
-        email: newEmail.trim(),
-        taxId: newTaxNumber.trim(),
-        addressLines: newAddress
-          .split(/\r?\n|,/)
-          .map((s) => s.trim())
-          .filter(Boolean),
-      };
-      onClientCreated(previewClient);
-      setValue("to", previewClient);
-      setOpen(false);
-      setNewName("");
-      setNewEmail("");
-      setNewTaxNumber("");
-      setNewAddress("");
-      toast.success("Önizleme modu: Cari fatura formuna eklendi.");
       return;
     }
 
@@ -173,7 +150,9 @@ export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSele
 
           return (
             <Field className="gap-1">
-              <FieldLabel className="text-caption">Cari Hesap</FieldLabel>
+              <FieldLabel className="text-caption" htmlFor="invoice-client">
+                Cari Hesap
+              </FieldLabel>
               <Select
                 value={selectedClient.id}
                 onValueChange={(clientId) => {
@@ -181,10 +160,18 @@ export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSele
 
                   if (nextClient) {
                     field.onChange(nextClient);
+                    // Dövizli cari seçilince fatura dövizi carinin dövizine çekilir (cari bakiyesi o dövizde tutulur).
+                    if (
+                      nextClient.currency === "USD" ||
+                      nextClient.currency === "EUR" ||
+                      nextClient.currency === "TRY"
+                    ) {
+                      setValue("currency", nextClient.currency);
+                    }
                   }
                 }}
               >
-                <SelectTrigger className="w-full data-[size=default]:h-auto">
+                <SelectTrigger id="invoice-client" className="w-full data-[size=default]:h-auto">
                   <SelectValue placeholder="Cari hesap seçin">
                     <div className="flex items-center gap-2 py-0.5">
                       <Avatar className="after:rounded-md">

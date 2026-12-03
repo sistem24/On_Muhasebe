@@ -12,6 +12,7 @@ import {
   FinancialTxType,
   PaymentMethod,
 } from "@/generated/prisma/client";
+import { revertPaymentOnInvoice } from "@/lib/accounting/invoice-posting";
 import { writeAuditLogTx } from "@/lib/audit";
 import { fetchTcmbTodayRates } from "@/lib/currency";
 import { prisma } from "@/lib/prisma";
@@ -336,6 +337,16 @@ export async function reverseFinancialTxAction(txId: string) {
           await tx.counterparty.update({
             where: { id: record.counterpartyId, tenantId: ctx.tenant.id },
             data: { balance: { increment: balanceReverse } },
+          });
+        }
+      }
+
+      if (record.invoiceId && (record.type === "COLLECTION" || record.type === "PAYMENT")) {
+        const invoice = await tx.invoice.findFirst({ where: { id: record.invoiceId, tenantId: ctx.tenant.id } });
+        if (invoice) {
+          await tx.invoice.update({
+            where: { id: invoice.id, tenantId: ctx.tenant.id },
+            data: revertPaymentOnInvoice(invoice, record.amount.toString()),
           });
         }
       }

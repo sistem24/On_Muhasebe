@@ -4,37 +4,12 @@ import { revalidatePath } from "next/cache";
 
 import { z } from "zod";
 
-import {
-  AuditAction,
-  InvoiceStatus,
-  type InvoiceType,
-  type Prisma,
-  StockMovementType,
-} from "@/generated/prisma/client";
+import { AuditAction, type InvoiceType, type Prisma } from "@/generated/prisma/client";
+import { InvoiceCalcError } from "@/lib/accounting/invoice-calc";
+import { AccountingError, cancelInvoice, postInvoice } from "@/lib/accounting/invoice-posting";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
-
-const invoiceLineSchema = z.object({
-  productId: z.string().min(1, "Ürün/Hizmet seçiniz."),
-  description: z.string().optional(),
-  quantity: z.coerce.number().positive("Miktar sıfırdan büyük olmalıdır."),
-  unitPrice: z.coerce.number().min(0),
-  discountRate: z.coerce.number().min(0).max(100),
-  vatRate: z.coerce.number().min(0).max(100),
-});
-
-const invoiceSchema = z.object({
-  invoiceNumber: z.string().min(2, "Fatura numarası zorunludur."),
-  type: z.enum(["SALES", "PURCHASE", "SALES_RETURN", "PURCHASE_RETURN"]),
-  counterpartyId: z.string().min(1, "Cari seçimi zorunludur."),
-  issueDate: z.string().min(1),
-  dueDate: z.string().optional(),
-  currency: z.enum(["TRY", "USD", "EUR"]),
-  notes: z.string().optional(),
-  draftId: z.string().optional(),
-  items: z.array(invoiceLineSchema).min(1, "En az bir fatura satırı eklemelisiniz."),
-});
 
 const draftSchema = z.object({
   id: z.string().optional(),
@@ -43,114 +18,68 @@ const draftSchema = z.object({
   payload: z.record(z.string(), z.unknown()),
 });
 
-export async function createInvoiceAction(input: z.infer<typeof invoiceSchema>) {
+const invoiceLineSchema = z.object({
+  productId: z.string().min(1, "Her kalem için stok/hizmet kartı seçiniz."),
+  description: z.string().max(300).optional(),
+  quantity: z.coerce.number().positive("Miktar sıfırdan büyük olmalıdır."),
+  unitPrice: z.coerce.number().min(0, "Birim fiyat negatif olamaz."),
+  discountRate: z.coerce.number().min(0).max(100).default(0),
+  vatRate: z.coerce.number().min(0).max(100),
+  withholdingTenths: z.coerce.number().int().min(0).max(10).default(0),
+});
+
+const invoiceSchema = z
+  .object({
+    /** Yalnız alınan faturalarda (alış, satış iadesi): karşı tarafın belge numarası */
+    externalNumber: z.string().max(40).optional(),
+    type: z.enum(["SALES", "PURCHASE", "SALES_RETURN", "PURCHASE_RETURN"]),
+    counterpartyId: z.string().min(1, "Cari seçimi zorunludur."),
+    issueDate: z.iso.date("Geçerli bir düzenleme tarihi giriniz."),
+    dueDate: z.iso.date().optional().or(z.literal("")),
+    currency: z.enum(["TRY", "USD", "EUR"]),
+    exchangeRate: z.coerce.number().min(0).default(1),
+    notes: z.string().max(1000).optional(),
+    draftId: z.string().optional(),
+    items: z.array(invoiceLineSchema).min(1, "En az bir fatura satırı eklemelisiniz.").max(200),
+  })
+  .refine((d) => !d.dueDate || d.dueDate >= d.issueDate, {
+    message: "Vade tarihi düzenleme tarihinden önce olamaz.",
+    path: ["dueDate"],
+  })
+  .refine((d) => d.currency === "TRY" || d.exchangeRate > 0, {
+    message: "Dövizli fatura için kur giriniz.",
+    path: ["exchangeRate"],
+  });
+
+export type CreateInvoiceInput = z.input<typeof invoiceSchema>;
+
+function userMessage(err: unknown, fallback: string): string {
+  if (err instanceof AccountingError || err instanceof InvoiceCalcError) return err.message;
+  console.error(fallback, err);
+  return fallback;
+}
+
+export async function createInvoiceAction(input: CreateInvoiceInput) {
   const ctx = await requireTenantContext("invoice:manage");
   const parsed = invoiceSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Geçersiz fatura verisi." };
   }
-
   const data = parsed.data;
 
   try {
-    await prisma.$transaction(async (tx) => {
-      const counterparty = await tx.counterparty.findFirst({
-        where: { id: data.counterpartyId, tenantId: ctx.tenant.id },
-      });
-      if (!counterparty) throw new Error("Cari kart bulunamadı.");
-
-      const productIds = [...new Set(data.items.map((i) => i.productId))];
-      const products = await tx.product.findMany({
-        where: { id: { in: productIds }, tenantId: ctx.tenant.id },
-      });
-      const productMap = new Map(products.map((p) => [p.id, p]));
-
-      let subtotal = 0;
-      let discountTotal = 0;
-      let vatTotal = 0;
-
-      const computedItems = data.items.map((item) => {
-        const product = productMap.get(item.productId);
-        if (!product) throw new Error("Seçili stok/hizmet kartı bulunamadı.");
-
-        const gross = item.quantity * item.unitPrice;
-        const discount = gross * (item.discountRate / 100);
-        const net = gross - discount;
-        const vat = net * (item.vatRate / 100);
-        const lineTotal = net + vat;
-
-        subtotal += gross;
-        discountTotal += discount;
-        vatTotal += vat;
-
-        return { item, product, lineTotal };
-      });
-
-      const grandTotal = subtotal - discountTotal + vatTotal;
-
-      const invoice = await tx.invoice.create({
-        data: {
-          tenantId: ctx.tenant.id,
-          invoiceNumber: data.invoiceNumber.trim().toUpperCase(),
-          type: data.type as InvoiceType,
-          counterpartyId: counterparty.id,
-          issueDate: new Date(data.issueDate),
-          dueDate: data.dueDate ? new Date(data.dueDate) : null,
-          currency: data.currency,
-          subtotal,
-          discountTotal,
-          vatTotal,
-          grandTotal,
-          status: InvoiceStatus.POSTED,
-          notes: data.notes?.trim() || null,
-          items: {
-            create: computedItems.map(({ item, lineTotal }) => ({
-              productId: item.productId,
-              description: item.description?.trim() || null,
-              quantity: item.quantity,
-              unitPrice: item.unitPrice,
-              discountRate: item.discountRate,
-              vatRate: item.vatRate,
-              lineTotal,
-            })),
-          },
-        },
-      });
-
-      const isStockOut = data.type === "SALES" || data.type === "PURCHASE_RETURN";
-      const movementTypeMap: Record<InvoiceType, StockMovementType> = {
-        SALES: StockMovementType.SALE,
-        PURCHASE: StockMovementType.PURCHASE,
-        SALES_RETURN: StockMovementType.RETURN_IN,
-        PURCHASE_RETURN: StockMovementType.RETURN_OUT,
-      };
-
-      for (const { item, product } of computedItems) {
-        if (product.kind === "SERVICE") continue;
-        const delta = isStockOut ? -item.quantity : item.quantity;
-        await tx.product.update({
-          where: { id: product.id, tenantId: ctx.tenant.id },
-          data: { stockQuantity: { increment: delta } },
-        });
-        await tx.stockMovement.create({
-          data: {
-            tenantId: ctx.tenant.id,
-            productId: product.id,
-            type: movementTypeMap[data.type as InvoiceType],
-            quantity: delta,
-            unitCost: item.unitPrice,
-            referenceType: "INVOICE",
-            referenceId: invoice.id,
-            notes: `${invoice.invoiceNumber} faturası`,
-            movementDate: new Date(data.issueDate),
-          },
-        });
-      }
-
-      const counterpartyDelta = data.type === "SALES" || data.type === "PURCHASE_RETURN" ? grandTotal : -grandTotal;
-      await tx.counterparty.update({
-        where: { id: counterparty.id, tenantId: ctx.tenant.id },
-        data: { balance: { increment: counterpartyDelta } },
+    const invoiceNumber = await prisma.$transaction(async (tx) => {
+      const { invoice, totals } = await postInvoice(tx, {
+        tenantId: ctx.tenant.id,
+        kind: data.type,
+        counterpartyId: data.counterpartyId,
+        issueDate: new Date(data.issueDate),
+        dueDate: data.dueDate ? new Date(data.dueDate) : null,
+        currency: data.currency,
+        exchangeRate: data.exchangeRate,
+        externalNumber: data.externalNumber,
+        notes: data.notes,
+        lines: data.items,
       });
 
       if (data.draftId) {
@@ -165,16 +94,53 @@ export async function createInvoiceAction(input: z.infer<typeof invoiceSchema>) 
         module: "invoice",
         action: AuditAction.CREATE,
         recordId: invoice.id,
-        summary: `Fatura kesildi: ${invoice.invoiceNumber} (${grandTotal.toFixed(2)} ${data.currency})`,
+        summary: `Fatura kaydedildi: ${invoice.invoiceNumber} (${totals.payableTotal.toFixed(2)} ${data.currency})`,
+      });
+      return invoice.invoiceNumber;
+    });
+
+    revalidatePath("/dashboard/invoice");
+    revalidatePath("/dashboard/crm");
+    revalidatePath("/dashboard/products");
+    revalidatePath("/dashboard/default");
+    return { ok: true as const, invoiceNumber };
+  } catch (err) {
+    return { ok: false as const, error: userMessage(err, "Fatura kaydedilemedi.") };
+  }
+}
+
+const cancelSchema = z.object({
+  invoiceId: z.string().min(1),
+  reason: z.string().trim().min(3, "İptal nedenini yazınız.").max(300),
+});
+
+export async function cancelInvoiceAction(input: z.input<typeof cancelSchema>) {
+  const ctx = await requireTenantContext("invoice:manage");
+  const parsed = cancelSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Geçersiz iptal isteği." };
+  }
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const invoice = await cancelInvoice(tx, ctx.tenant.id, parsed.data.invoiceId, parsed.data.reason);
+      await writeAuditLogTx(tx, {
+        tenantId: ctx.tenant.id,
+        userId: ctx.user.id,
+        module: "invoice",
+        action: AuditAction.DELETE,
+        recordId: invoice.id,
+        summary: `Fatura iptal edildi: ${invoice.invoiceNumber} — ${parsed.data.reason}`,
       });
     });
   } catch (err) {
-    return { ok: false as const, error: err instanceof Error ? err.message : "Fatura oluşturulamadı." };
+    return { ok: false as const, error: userMessage(err, "Fatura iptal edilemedi.") };
   }
 
   revalidatePath("/dashboard/invoice");
   revalidatePath("/dashboard/crm");
   revalidatePath("/dashboard/products");
+  revalidatePath("/dashboard/default");
   return { ok: true as const };
 }
 
@@ -274,6 +240,7 @@ export async function quickCreateCounterpartyAction(input: z.infer<typeof quickC
         email: created.email ?? "",
         addressLines: created.address ? created.address.split(/\r?\n/) : [],
         taxId: created.taxNumber ?? "",
+        currency: created.currency,
       },
     };
   } catch (err) {

@@ -1,15 +1,11 @@
 import {
   formatInvoiceMoney,
-  getInvoiceDiscount,
-  getInvoiceItems,
-  getInvoiceSubtotal,
-  getInvoiceTax,
-  getInvoiceTaxOption,
-  getInvoiceTotal,
-  getLineAmount,
+  getLineView,
+  getTotalsView,
   INVOICE_PAPER_HEIGHT,
   INVOICE_PAPER_WIDTH,
   type InvoiceFormValues,
+  needsExternalNumber,
 } from "./data";
 
 const INVOICE_HEADING: Record<string, string> = {
@@ -20,9 +16,10 @@ const INVOICE_HEADING: Record<string, string> = {
 };
 
 export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
-  const taxOption = getInvoiceTaxOption(invoice);
-  const discountValue = Number.isFinite(invoice.discountValue) ? invoice.discountValue : 0;
-  const discountLabel = invoice.discountType === "percent" ? `İskonto (%${discountValue})` : "İskonto";
+  const totals = getTotalsView(invoice);
+  const documentNumber = needsExternalNumber(invoice.invoiceType)
+    ? invoice.referenceNumber || "—"
+    : "Kayıtta otomatik verilir";
   const fromAddressLines = (invoice.from.addressLines ?? []).filter(Boolean);
   const toAddressLines = (invoice.to.addressLines ?? []).filter(Boolean);
   const currency = invoice.currency;
@@ -47,7 +44,7 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
 
         <section className="text-body grid grid-cols-2 gap-14 leading-relaxed">
           <div>
-            <p>Referans: {invoice.referenceNumber}</p>
+            <p>Fatura No: {documentNumber}</p>
             <p>Düzenleme: {invoice.issuedDate}</p>
             <p>Vade: {invoice.paymentDueDate}</p>
           </div>
@@ -80,21 +77,25 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
 
       <div className="flex flex-col gap-5">
         <section className="text-body">
-          <div className="grid grid-cols-[1fr_74px_116px_116px] bg-stone-200 px-3 py-3 font-semibold uppercase">
+          <div className="grid grid-cols-[1fr_64px_100px_48px_48px_108px] gap-x-2 bg-stone-200 px-3 py-3 font-semibold uppercase">
             <span>Açıklama</span>
-            <span className="text-right">Adet</span>
+            <span className="text-right">Miktar</span>
             <span className="text-right">Birim Fiyat</span>
-            <span className="text-right">Satır Toplamı</span>
+            <span className="text-right">İsk%</span>
+            <span className="text-right">KDV%</span>
+            <span className="text-right">Tutar</span>
           </div>
-          {getInvoiceItems(invoice).map((item) => (
+          {(invoice.items ?? []).map((item) => (
             <div
               key={item.id}
-              className="grid grid-cols-[1fr_74px_116px_116px] border-b border-[oklch(0.86_0_0)] px-3 py-3.5"
+              className="grid grid-cols-[1fr_64px_100px_48px_48px_108px] gap-x-2 border-b border-[oklch(0.86_0_0)] px-3 py-3.5"
             >
               <span className="pr-2">{item.description || "Ürün / Hizmet"}</span>
               <span className="text-right tabular-nums">{item.quantity}</span>
               <span className="text-right tabular-nums">{formatInvoiceMoney(item.unitPrice, currency)}</span>
-              <span className="text-right tabular-nums">{formatInvoiceMoney(getLineAmount(item), currency)}</span>
+              <span className="text-right tabular-nums">{item.discountRate || 0}</span>
+              <span className="text-right tabular-nums">{item.vatRate}</span>
+              <span className="text-right tabular-nums">{formatInvoiceMoney(getLineView(item).net, currency)}</span>
             </div>
           ))}
         </section>
@@ -110,27 +111,30 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
           </div>
           <section className="space-y-2">
             <div>
-              <div className="flex justify-between gap-8 tabular-nums">
-                <span>Ara Toplam</span>
-                <span>{formatInvoiceMoney(getInvoiceSubtotal(invoice), currency)}</span>
-              </div>
-              <div className="flex justify-between gap-8 tabular-nums">
-                <span>{discountLabel}</span>
-                <span>{formatInvoiceMoney(getInvoiceDiscount(invoice), currency)}</span>
-              </div>
-              <div className="flex justify-between gap-8 tabular-nums">
-                <span>
-                  {taxOption.name} %{taxOption.rate}
-                </span>
-                <span>{formatInvoiceMoney(getInvoiceTax(invoice), currency)}</span>
-              </div>
+              <Row label="Ara Toplam" value={formatInvoiceMoney(totals.subtotal, currency)} />
+              {totals.discountTotal > 0 ? (
+                <Row label="İskonto" value={`−${formatInvoiceMoney(totals.discountTotal, currency)}`} />
+              ) : null}
+              <Row label="KDV Matrahı" value={formatInvoiceMoney(totals.netTotal, currency)} />
+              {totals.vatBreakdown.map((row) => (
+                <Row key={row.rate} label={`KDV %${row.rate}`} value={formatInvoiceMoney(row.vat, currency)} />
+              ))}
             </div>
             <div className="border-y-2 border-current py-3">
               <div className="flex justify-between gap-8 tabular-nums">
                 <span className="font-semibold uppercase">Genel Toplam</span>
-                <span className="font-semibold">{formatInvoiceMoney(getInvoiceTotal(invoice), currency)}</span>
+                <span className="font-semibold">{formatInvoiceMoney(totals.grandTotal, currency)}</span>
               </div>
             </div>
+            {totals.withholdingTotal > 0 ? (
+              <div>
+                <Row label="Tevkif Edilen KDV" value={`−${formatInvoiceMoney(totals.withholdingTotal, currency)}`} />
+                <div className="flex justify-between gap-8 font-semibold tabular-nums">
+                  <span className="uppercase">Ödenecek Tutar</span>
+                  <span>{formatInvoiceMoney(totals.payableTotal, currency)}</span>
+                </div>
+              </div>
+            ) : null}
           </section>
         </div>
       </div>
@@ -147,5 +151,14 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
         </div>
       </footer>
     </article>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="flex justify-between gap-8 tabular-nums">
+      <span>{label}</span>
+      <span>{value}</span>
+    </div>
   );
 }

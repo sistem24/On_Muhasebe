@@ -4,12 +4,13 @@ import { useEffect, useState, useTransition } from "react";
 
 import { useRouter } from "next/navigation";
 
-import { Eye, FileClock, Loader2, Save, Send } from "lucide-react";
+import { Ban, Eye, FileClock, Loader2, Save, Send } from "lucide-react";
 import { FormProvider, useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
 
 import { ExportToolbar } from "@/components/shared/export-toolbar";
 import { MoneyText } from "@/components/shared/money-text";
+import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge, type StatusTone } from "@/components/shared/status-badge";
 import { Typography } from "@/components/shared/typography";
 import { Button } from "@/components/ui/button";
@@ -18,30 +19,31 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
 import type { InvoiceStatus, InvoiceType } from "@/generated/prisma/client";
 
-import { createInvoiceAction, deleteInvoiceDraftAction, saveInvoiceDraftAction } from "./actions";
+import { cancelInvoiceAction, createInvoiceAction, deleteInvoiceDraftAction, saveInvoiceDraftAction } from "./actions";
 import {
   createDefaultInvoiceValues,
-  getInvoiceDiscount,
-  getInvoiceSubtotal,
-  getInvoiceTaxOption,
   type InvoiceBankOption,
   type InvoiceCurrency,
   type InvoiceFormValues,
+  type InvoiceFromDetails,
   type InvoiceProductOption,
   type InvoiceToDetails,
-  mapVatRateToTaxId,
+  needsExternalNumber,
 } from "./data";
 import { InvoiceForm } from "./invoice-form";
 import { InvoicePreview } from "./invoice-preview";
 
-const AUTO_DRAFT_STORAGE_KEY = "onmuhasebe_invoice_autodraft_v2";
+const AUTO_DRAFT_STORAGE_KEY = "onmuhasebe_invoice_autodraft_v3";
 
 export interface SavedDraftRow {
   id: string;
@@ -55,46 +57,22 @@ export interface InvoiceListRow {
   id: string;
   invoiceNumber: string;
   type: InvoiceType;
-  counterpartyId: string;
-  counterpartyName: string;
-  counterpartyEmail: string;
-  counterpartyAddressLines: string[];
-  counterpartyTaxId: string;
+  counterparty: InvoiceToDetails;
   issueDateIso: string;
   dueDateIso: string;
   issueDate: string;
   currency: string;
-  subtotal: number;
-  discountTotal: number;
-  vatTotal: number;
+  exchangeRate: number;
   grandTotal: number;
+  payableTotal: number;
   paidAmount: number;
   status: InvoiceStatus;
   notes: string;
-  items: Array<{
-    id: string;
-    productId: string;
-    description: string;
-    quantity: number;
-    unitPrice: number;
-    discountRate: number;
-    vatRate: number;
-  }>;
-}
-
-interface TenantInfoProps {
-  name: string;
-  email: string;
-  phone: string;
-  website: string;
-  addressLines: string[];
-  taxId: string;
-  issuerName: string;
+  items: InvoiceFormValues["items"];
 }
 
 interface InvoiceWorkspaceProps {
-  dbReady: boolean;
-  tenantInfo: TenantInfoProps;
+  issuer: Omit<InvoiceFromDetails, "paymentAccountName" | "routingNumber">;
   bankAccounts: InvoiceBankOption[];
   counterparties: InvoiceToDetails[];
   products: InvoiceProductOption[];
@@ -102,7 +80,7 @@ interface InvoiceWorkspaceProps {
   drafts: SavedDraftRow[];
 }
 
-const INVOICE_TYPE_LABEL: Record<InvoiceType, string> = {
+export const INVOICE_TYPE_LABEL: Record<InvoiceType, string> = {
   SALES: "Satış Faturası",
   PURCHASE: "Alış Faturası",
   SALES_RETURN: "Satış İade",
@@ -111,15 +89,20 @@ const INVOICE_TYPE_LABEL: Record<InvoiceType, string> = {
 
 const INVOICE_STATUS_META: Record<InvoiceStatus, { label: string; tone: StatusTone }> = {
   DRAFT: { label: "Taslak", tone: "muted" },
-  POSTED: { label: "Kesildi", tone: "info" },
+  POSTED: { label: "Açık", tone: "info" },
   PARTIAL_PAID: { label: "Kısmi Ödendi", tone: "warning" },
-  PAID: { label: "Ödendi", tone: "success" },
+  PAID: { label: "Kapandı", tone: "success" },
   CANCELLED: { label: "İptal", tone: "destructive" },
 };
 
+function hasContent(values: Partial<InvoiceFormValues> | null | undefined): boolean {
+  const hasClient = Boolean(values?.to?.id);
+  const hasProduct = values?.items?.some((it) => Boolean(it.productId)) === true;
+  return hasClient || hasProduct;
+}
+
 export function InvoiceWorkspace({
-  dbReady,
-  tenantInfo,
+  issuer,
   bankAccounts,
   counterparties,
   products,
@@ -130,49 +113,32 @@ export function InvoiceWorkspace({
   const [isPending, startTransition] = useTransition();
   const [clients, setClients] = useState<InvoiceToDetails[]>(counterparties);
   const [activeDraftId, setActiveDraftId] = useState<string | undefined>(undefined);
-  const [draftModalOpen, setDraftModalOpen] = useState(drafts.length > 0);
+  const [draftModalOpen, setDraftModalOpen] = useState(false);
   const [localAutoDraft, setLocalAutoDraft] = useState<InvoiceFormValues | null>(null);
+  const [cancelTarget, setCancelTarget] = useState<InvoiceListRow | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
 
   const defaultBank = bankAccounts[0];
-  let defaultBankLabel = "Merkez Banka Hesabı";
-  if (defaultBank) {
-    defaultBankLabel = defaultBank.branch ? `${defaultBank.bankName} (${defaultBank.branch})` : defaultBank.bankName;
-  }
-  const nextRefNumber = `FTR-${new Date().getFullYear()}-${String(invoices.length + 1).padStart(3, "0")}`;
-
   const initialValues = createDefaultInvoiceValues({
-    referenceNumber: nextRefNumber,
     from: {
-      ...tenantInfo,
-      paymentAccountName: defaultBankLabel,
-      routingNumber:
-        [defaultBank?.iban, defaultBank?.accountNumber].find((value) => Boolean(value)) ??
-        "TR00 0000 0000 0000 0000 0000 00",
+      ...issuer,
+      paymentAccountName: defaultBank ? [defaultBank.bankName, defaultBank.branch].filter(Boolean).join(" — ") : "",
+      routingNumber: defaultBank?.iban ?? defaultBank?.accountNumber ?? "",
     },
-    client: clients[0],
-    firstProduct: products[0],
   });
 
-  const form = useForm<InvoiceFormValues>({
-    defaultValues: initialValues,
-  });
-
+  const form = useForm<InvoiceFormValues>({ defaultValues: initialValues });
   const watchedInvoice = (useWatch({ control: form.control }) as InvoiceFormValues | undefined) ?? initialValues;
 
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(AUTO_DRAFT_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as InvoiceFormValues;
-        if (Array.isArray(parsed.items) && parsed.items.length > 0 && parsed.referenceNumber !== nextRefNumber) {
-          setLocalAutoDraft(parsed);
-          setDraftModalOpen(true);
-        }
-      }
+      const parsed = raw ? (JSON.parse(raw) as InvoiceFormValues) : null;
+      if (hasContent(parsed)) setLocalAutoDraft(parsed);
     } catch {
-      // Ignore storage read error
+      // Bozuk yerel taslak yok sayılır.
     }
-  }, [nextRefNumber]);
+  }, []);
 
   useEffect(() => {
     const subscription = form.watch((value, info) => {
@@ -180,7 +146,7 @@ export function InvoiceWorkspace({
       try {
         window.localStorage.setItem(AUTO_DRAFT_STORAGE_KEY, JSON.stringify(value));
       } catch {
-        // Ignore storage write error
+        // Depolama dolu/kapalı olabilir.
       }
     });
     return () => subscription.unsubscribe();
@@ -191,64 +157,45 @@ export function InvoiceWorkspace({
     setLocalAutoDraft(null);
   }
 
-  function loadDraftPayload(payload: Partial<InvoiceFormValues>, draftId?: string) {
+  function resetForm(values: Partial<InvoiceFormValues> = {}) {
     form.reset({
       ...initialValues,
-      ...payload,
-      from: { ...initialValues.from, ...(payload.from ?? {}) },
-      to: payload.to ?? initialValues.to,
-      items: payload.items && payload.items.length > 0 ? payload.items : initialValues.items,
+      ...values,
+      from: { ...initialValues.from, ...(values.from ?? {}) },
+      to: values.to ?? initialValues.to,
+      items: values.items && values.items.length > 0 ? values.items : initialValues.items,
     });
+  }
+
+  function loadDraftPayload(payload: Partial<InvoiceFormValues>, draftId?: string) {
+    resetForm(payload);
     setActiveDraftId(draftId);
     setDraftModalOpen(false);
     toast.info("Taslak fatura formuna yüklendi.");
   }
 
-  function handleLoadSavedInvoiceToPreview(inv: InvoiceListRow) {
-    const taxRate = inv.items[0]?.vatRate ?? 20;
-    form.reset({
-      ...initialValues,
+  function previewSavedInvoice(inv: InvoiceListRow) {
+    resetForm({
       invoiceType: inv.type,
       currency: (inv.currency as InvoiceCurrency) || "TRY",
+      exchangeRate: inv.exchangeRate,
       referenceNumber: inv.invoiceNumber,
       issuedDate: inv.issueDateIso,
       paymentDueDate: inv.dueDateIso,
       notes: inv.notes,
-      to: {
-        id: inv.counterpartyId,
-        name: inv.counterpartyName,
-        email: inv.counterpartyEmail,
-        addressLines: inv.counterpartyAddressLines,
-        taxId: inv.counterpartyTaxId,
-      },
-      taxId: mapVatRateToTaxId(taxRate),
-      discountType: "fixed",
-      discountValue: inv.discountTotal,
-      items:
-        inv.items.length > 0
-          ? inv.items.map((it) => ({
-              id: it.id,
-              productId: it.productId,
-              description: it.description,
-              quantity: it.quantity,
-              unitPrice: it.unitPrice,
-            }))
-          : initialValues.items,
+      to: inv.counterparty,
+      items: inv.items,
     });
-    toast.success(`${inv.invoiceNumber} faturası önizlemeye yüklendi.`);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+    toast.info(`${inv.invoiceNumber} önizlemeye yüklendi. Kaydetmek yeni bir fatura oluşturur.`);
   }
 
   function handleSaveDbDraft() {
-    if (!dbReady) {
-      toast.info("Önizleme modu: Taslak tarayıcınızda otomatik olarak saklanır.");
-      return;
-    }
-
     const values = form.getValues();
     startTransition(async () => {
       const res = await saveInvoiceDraftAction({
         id: activeDraftId,
-        title: `${values.referenceNumber} - Taslak`,
+        title: `${INVOICE_TYPE_LABEL[values.invoiceType]} — ${values.to.name || "cari seçilmedi"}`,
         type: values.invoiceType,
         payload: values as unknown as Record<string, unknown>,
       });
@@ -257,13 +204,12 @@ export function InvoiceWorkspace({
         return;
       }
       setActiveDraftId(res.draftId);
-      toast.success("Fatura taslağı veritabanına kaydedildi.");
+      toast.success("Taslak kaydedildi.");
       router.refresh();
     });
   }
 
   function handleDeleteDbDraft(draftId: string) {
-    if (!dbReady) return;
     startTransition(async () => {
       await deleteInvoiceDraftAction(draftId);
       toast.success("Taslak silindi.");
@@ -272,53 +218,49 @@ export function InvoiceWorkspace({
   }
 
   function handleSubmitInvoice() {
-    if (!dbReady) {
-      toast.info("Önizleme modu: Veritabanı bağlantısı aktif olduğunda gerçek fatura kaydı oluşturulur.");
-      return;
-    }
-
     const values = form.getValues();
-    const counterpartyExists = clients.some((c) => c.id === values.to.id);
-    if (!counterpartyExists || !values.to.id) {
-      toast.error("Lütfen geçerli bir cari hesap seçin.");
+    form.clearErrors();
+
+    if (!values.to.id || !clients.some((c) => c.id === values.to.id)) {
+      toast.error("Lütfen bir cari hesap seçin.");
       return;
     }
-
-    const validItems = (values.items ?? []).filter((it) => it.quantity > 0);
-    if (validItems.length === 0) {
-      toast.error("En az bir geçerli fatura kalemi eklemelisiniz.");
+    if (needsExternalNumber(values.invoiceType) && !values.referenceNumber.trim()) {
+      form.setError("referenceNumber", { message: "Alınan faturanın numarasını giriniz." });
+      toast.error("Alınan faturanın numarasını giriniz.");
       return;
     }
-
-    const fallbackProductId = products[0]?.id ?? "";
-    const hasMissingProduct = validItems.some((it) => !it.productId && !fallbackProductId);
-    if (hasMissingProduct) {
-      toast.error("En az bir stok/hizmet kartı seçilmelidir.");
+    let missing = false;
+    values.items.forEach((it, i) => {
+      if (!it.productId) {
+        form.setError(`items.${i}.productId`, { message: "Stok/hizmet kartı seçiniz." });
+        missing = true;
+      }
+    });
+    if (missing) {
+      toast.error("Her kalem için bir stok/hizmet kartı seçiniz.");
       return;
     }
-
-    const subtotal = getInvoiceSubtotal(values);
-    const totalDiscount = getInvoiceDiscount(values);
-    const effectiveDiscountRate = subtotal > 0 ? Math.min(100, (totalDiscount / subtotal) * 100) : 0;
-    const vatRate = getInvoiceTaxOption(values).rate;
 
     startTransition(async () => {
       const res = await createInvoiceAction({
-        invoiceNumber: values.referenceNumber,
+        externalNumber: values.referenceNumber,
         type: values.invoiceType,
         counterpartyId: values.to.id,
         issueDate: values.issuedDate,
         dueDate: values.paymentDueDate,
         currency: values.currency,
+        exchangeRate: values.currency === "TRY" ? 1 : values.exchangeRate,
         notes: values.notes,
         draftId: activeDraftId,
-        items: validItems.map((it) => ({
-          productId: it.productId || fallbackProductId,
+        items: values.items.map((it) => ({
+          productId: it.productId,
           description: it.description,
           quantity: it.quantity,
           unitPrice: it.unitPrice,
-          discountRate: effectiveDiscountRate,
-          vatRate,
+          discountRate: it.discountRate || 0,
+          vatRate: it.vatRate,
+          withholdingTenths: it.withholdingTenths || 0,
         })),
       });
 
@@ -329,11 +271,23 @@ export function InvoiceWorkspace({
 
       clearLocalDraft();
       setActiveDraftId(undefined);
-      toast.success("Fatura kaydedildi; stok hareketleri ve cari bakiye güncellendi.");
-      form.reset({
-        ...initialValues,
-        referenceNumber: `FTR-${new Date().getFullYear()}-${String(invoices.length + 2).padStart(3, "0")}`,
-      });
+      toast.success(`${res.invoiceNumber} kaydedildi; stok ve cari bakiye güncellendi.`);
+      resetForm();
+      router.refresh();
+    });
+  }
+
+  function handleCancelInvoice() {
+    if (!cancelTarget) return;
+    startTransition(async () => {
+      const res = await cancelInvoiceAction({ invoiceId: cancelTarget.id, reason: cancelReason });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success(`${cancelTarget.invoiceNumber} iptal edildi; stok ve cari etkisi geri alındı.`);
+      setCancelTarget(null);
+      setCancelReason("");
       router.refresh();
     });
   }
@@ -341,101 +295,67 @@ export function InvoiceWorkspace({
   const totalPendingDrafts = drafts.length + (localAutoDraft ? 1 : 0);
 
   return (
-    <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="flex flex-col gap-1">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-page-title">Yeni Fatura Oluştur</h1>
-            <StatusBadge label={dbReady ? `${invoices.length} Kayıtlı Fatura` : "Önizleme Modu"} tone="info" />
-          </div>
-          <p className="text-muted-foreground text-body">
-            Fatura detaylarını ekleyin, canlı kağıt önizlemeyi inceleyin ve carinize kaydedin.
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          {totalPendingDrafts > 0 ? (
-            <Dialog open={draftModalOpen} onOpenChange={setDraftModalOpen}>
-              <DialogTrigger asChild>
-                <Button type="button" variant="outline">
-                  <FileClock data-icon="inline-start" />
-                  Taslaklar ({totalPendingDrafts})
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
-                <DialogHeader className="pr-6">
-                  <DialogTitle>Bekleyen Taslaklar</DialogTitle>
-                  <DialogDescription>Yarım kalan fatura formlarını yükleyebilir veya silebilirsiniz.</DialogDescription>
-                </DialogHeader>
-                <div className="min-w-0 space-y-3">
-                  {localAutoDraft ? (
-                    <div className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
-                      <div className="min-w-0 flex-1">
-                        <Typography variant="label" className="block truncate">
-                          Otomatik Tarayıcı Taslağı ({localAutoDraft.referenceNumber})
-                        </Typography>
-                        <Typography variant="caption" className="block truncate">
-                          {INVOICE_TYPE_LABEL[localAutoDraft.invoiceType]} • {localAutoDraft.items.length} kalem
-                        </Typography>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Button type="button" size="sm" onClick={() => loadDraftPayload(localAutoDraft)}>
-                          Formu Yükle
-                        </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={clearLocalDraft}>
-                          Sil
-                        </Button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {drafts.map((d) => (
-                    <div
-                      key={d.id}
-                      className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <Typography variant="label" className="block truncate">
-                          {d.title}
-                        </Typography>
-                        <Typography variant="caption" className="block truncate">
-                          {INVOICE_TYPE_LABEL[d.type]} • {d.updatedAt}
-                        </Typography>
-                      </div>
-                      <div className="flex shrink-0 items-center gap-1.5">
-                        <Button type="button" size="sm" onClick={() => loadDraftPayload(d.payload, d.id)}>
-                          Formu Yükle
-                        </Button>
-                        <Button type="button" size="sm" variant="ghost" onClick={() => handleDeleteDbDraft(d.id)}>
-                          Sil
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </DialogContent>
-            </Dialog>
-          ) : null}
-
-          <Button type="button" variant="outline" onClick={handleSaveDbDraft} disabled={isPending}>
-            <Save data-icon="inline-start" />
-            Taslak Kaydet
-          </Button>
-          <Button type="button" onClick={handleSubmitInvoice} disabled={isPending}>
-            {isPending ? (
-              <Loader2 className="animate-spin" data-icon="inline-start" />
-            ) : (
-              <Send data-icon="inline-start" />
-            )}
-            Faturayı Kaydet
-          </Button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-[var(--page-gap)]">
+      <PageHeader
+        title="Faturalar"
+        description="Alış/satış faturası düzenleyin; satır bazında KDV, iskonto ve tevkifat stok ve cari bakiyeye işlenir."
+        badge={<StatusBadge label={`${invoices.length} fatura`} tone="info" />}
+        actions={
+          <>
+            {totalPendingDrafts > 0 ? (
+              <Dialog open={draftModalOpen} onOpenChange={setDraftModalOpen}>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="outline">
+                    <FileClock data-icon="inline-start" />
+                    Taslaklar ({totalPendingDrafts})
+                  </Button>
+                </DialogTrigger>
+                <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-lg">
+                  <DialogHeader className="pr-6">
+                    <DialogTitle>Bekleyen Taslaklar</DialogTitle>
+                    <DialogDescription>Yarım kalan fatura formlarını yükleyin ya da silin.</DialogDescription>
+                  </DialogHeader>
+                  <div className="min-w-0 space-y-3">
+                    {localAutoDraft ? (
+                      <DraftRow
+                        title="Tarayıcıda otomatik kaydedilen form"
+                        subtitle={`${INVOICE_TYPE_LABEL[localAutoDraft.invoiceType]} • ${localAutoDraft.items.length} kalem`}
+                        onLoad={() => loadDraftPayload(localAutoDraft)}
+                        onDelete={clearLocalDraft}
+                      />
+                    ) : null}
+                    {drafts.map((d) => (
+                      <DraftRow
+                        key={d.id}
+                        title={d.title}
+                        subtitle={`${INVOICE_TYPE_LABEL[d.type]} • ${d.updatedAt}`}
+                        onLoad={() => loadDraftPayload(d.payload, d.id)}
+                        onDelete={() => handleDeleteDbDraft(d.id)}
+                      />
+                    ))}
+                  </div>
+                </DialogContent>
+              </Dialog>
+            ) : null}
+            <Button type="button" variant="outline" onClick={handleSaveDbDraft} disabled={isPending}>
+              <Save data-icon="inline-start" />
+              Taslak Kaydet
+            </Button>
+            <Button type="button" onClick={handleSubmitInvoice} disabled={isPending}>
+              {isPending ? (
+                <Loader2 className="animate-spin" data-icon="inline-start" />
+              ) : (
+                <Send data-icon="inline-start" />
+              )}
+              Faturayı Kaydet
+            </Button>
+          </>
+        }
+      />
 
       <FormProvider {...form}>
         <form className="grid gap-5 xl:grid-cols-2" noValidate onSubmit={(event) => event.preventDefault()}>
           <InvoiceForm
-            dbReady={dbReady}
             clients={clients}
             products={products}
             bankAccounts={bankAccounts}
@@ -448,75 +368,160 @@ export function InvoiceWorkspace({
       <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <CardTitle>Kesilen Faturalar</CardTitle>
-            <CardDescription>
-              Son faturalar — herhangi bir satırı tıklayarak yukarıdaki canlı kağıt önizlemeye yükleyebilirsiniz.
-            </CardDescription>
+            <CardTitle>Son Faturalar</CardTitle>
+            <CardDescription>Son 40 fatura. Önizle ile kağıt görünümüne yükleyebilirsiniz.</CardDescription>
           </div>
           <ExportToolbar
-            title="Kesilen Faturalar Listesi"
-            subtitle="Stok, hizmet ve cari bakiyesi işlenmiş fatura kayıtları"
-            fileName="kesilen-faturalar"
-            columns={["Fatura No", "Tür", "Tarih", "Cari", "Durum", "Ödenen", "Genel Toplam"]}
+            title="Faturalar"
+            subtitle="Stok ve cari bakiyesine işlenmiş fatura kayıtları"
+            fileName="faturalar"
+            columns={["Fatura No", "Tür", "Tarih", "Cari", "Durum", "Ödenecek", "Ödenen"]}
             rows={invoices.map((inv) => [
               inv.invoiceNumber,
               INVOICE_TYPE_LABEL[inv.type],
               inv.issueDate,
-              inv.counterpartyName,
+              inv.counterparty.name,
               INVOICE_STATUS_META[inv.status].label,
+              `${inv.payableTotal.toFixed(2)} ${inv.currency}`,
               `${inv.paidAmount.toFixed(2)} ${inv.currency}`,
-              `${inv.grandTotal.toFixed(2)} ${inv.currency}`,
             ])}
           />
         </CardHeader>
         <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Fatura No</TableHead>
-                  <TableHead>Tür</TableHead>
-                  <TableHead>Tarih</TableHead>
-                  <TableHead>Cari</TableHead>
-                  <TableHead>Durum</TableHead>
-                  <TableHead className="text-right">Genel Toplam</TableHead>
-                  <TableHead className="text-right">İşlem</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {invoices.map((inv) => (
-                  <TableRow key={inv.id}>
-                    <TableCell className="text-caption font-mono">{inv.invoiceNumber}</TableCell>
-                    <TableCell className="text-caption">{INVOICE_TYPE_LABEL[inv.type]}</TableCell>
-                    <TableCell className="text-muted-foreground text-caption">{inv.issueDate}</TableCell>
-                    <TableCell className="font-medium">{inv.counterpartyName}</TableCell>
-                    <TableCell>
-                      <StatusBadge
-                        label={INVOICE_STATUS_META[inv.status].label}
-                        tone={INVOICE_STATUS_META[inv.status].tone}
-                      />
-                    </TableCell>
-                    <TableCell className="text-right font-semibold">
-                      <MoneyText amount={inv.grandTotal} currency={inv.currency} />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => handleLoadSavedInvoiceToPreview(inv)}
-                      >
-                        <Eye className="size-3.5" />
-                        Önizle
-                      </Button>
-                    </TableCell>
+          {invoices.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>Henüz fatura yok</EmptyTitle>
+                <EmptyDescription>Yukarıdaki formla ilk faturanızı düzenleyin.</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Fatura No</TableHead>
+                    <TableHead>Tür</TableHead>
+                    <TableHead>Tarih</TableHead>
+                    <TableHead>Cari</TableHead>
+                    <TableHead>Durum</TableHead>
+                    <TableHead className="text-right">Ödenecek</TableHead>
+                    <TableHead className="text-right">Kalan</TableHead>
+                    <TableHead className="text-right">İşlem</TableHead>
                   </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+                </TableHeader>
+                <TableBody>
+                  {invoices.map((inv) => (
+                    <TableRow key={inv.id} className={inv.status === "CANCELLED" ? "opacity-60" : undefined}>
+                      <TableCell className="text-caption font-mono">{inv.invoiceNumber}</TableCell>
+                      <TableCell className="text-caption">{INVOICE_TYPE_LABEL[inv.type]}</TableCell>
+                      <TableCell className="text-muted-foreground text-caption">{inv.issueDate}</TableCell>
+                      <TableCell className="font-medium">{inv.counterparty.name}</TableCell>
+                      <TableCell>
+                        <StatusBadge
+                          label={INVOICE_STATUS_META[inv.status].label}
+                          tone={INVOICE_STATUS_META[inv.status].tone}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <MoneyText amount={inv.payableTotal} currency={inv.currency} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <MoneyText
+                          amount={inv.status === "CANCELLED" ? 0 : inv.payableTotal - inv.paidAmount}
+                          currency={inv.currency}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
+                        <Button type="button" variant="ghost" size="sm" onClick={() => previewSavedInvoice(inv)}>
+                          <Eye className="size-3.5" />
+                          Önizle
+                        </Button>
+                        {inv.status === "POSTED" ? (
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            className="text-destructive"
+                            onClick={() => setCancelTarget(inv)}
+                          >
+                            <Ban className="size-3.5" />
+                            İptal
+                          </Button>
+                        ) : null}
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      <Dialog open={cancelTarget !== null} onOpenChange={(open) => !open && setCancelTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{cancelTarget?.invoiceNumber} iptal edilsin mi?</DialogTitle>
+            <DialogDescription>
+              Faturanın stok hareketleri ve cari bakiyeye etkisi geri alınır. Fatura silinmez, “İptal” olarak kalır.
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+            placeholder="İptal nedeni (zorunlu)"
+            rows={3}
+            aria-label="İptal nedeni"
+          />
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setCancelTarget(null)} disabled={isPending}>
+              Vazgeç
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={handleCancelInvoice}
+              disabled={isPending || cancelReason.trim().length < 3}
+            >
+              {isPending ? <Loader2 className="size-4 animate-spin" /> : null}
+              Faturayı İptal Et
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function DraftRow({
+  title,
+  subtitle,
+  onLoad,
+  onDelete,
+}: {
+  title: string;
+  subtitle: string;
+  onLoad: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <div className="border-border flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3">
+      <div className="min-w-0 flex-1">
+        <Typography variant="label" className="block truncate">
+          {title}
+        </Typography>
+        <Typography variant="caption" className="block truncate">
+          {subtitle}
+        </Typography>
+      </div>
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button type="button" size="sm" onClick={onLoad}>
+          Formu Yükle
+        </Button>
+        <Button type="button" size="sm" variant="ghost" onClick={onDelete}>
+          Sil
+        </Button>
+      </div>
     </div>
   );
 }

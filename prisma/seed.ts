@@ -130,6 +130,59 @@ async function seedDemoTenant() {
     });
   }
 
+  // Örnek cari ve stok kartları (yalnız geliştirme; kod üzerinden idempotent).
+  const demoCounterparties = [
+    { code: "C-001", name: "Anadolu Makine Ltd. Şti.", type: "CUSTOMER", currency: "TRY", taxNumber: "1111111111" },
+    { code: "C-002", name: "Euro Trade GmbH", type: "CUSTOMER", currency: "EUR", taxNumber: null },
+    { code: "S-001", name: "Marmara Hammadde A.Ş.", type: "SUPPLIER", currency: "TRY", taxNumber: "2222222222" },
+  ] as const;
+  for (const c of demoCounterparties) {
+    await prisma.counterparty.upsert({
+      where: { tenantId_code: { tenantId: tenant.id, code: c.code } },
+      update: {},
+      create: { tenantId: tenant.id, ...c },
+    });
+  }
+  const demoProducts = [
+    {
+      code: "STK-001",
+      name: "Endüstriyel Pompa X200",
+      kind: "COMMERCIAL_GOOD",
+      unit: "Adet",
+      purchasePrice: 4200,
+      salePrice: 6500,
+      stockQuantity: 12,
+      criticalLevel: 5,
+    },
+    {
+      code: "STK-002",
+      name: 'Paslanmaz Boru 2"',
+      kind: "COMMERCIAL_GOOD",
+      unit: "Metre",
+      purchasePrice: 180,
+      salePrice: 260,
+      stockQuantity: 240,
+      criticalLevel: 50,
+    },
+    {
+      code: "HZM-001",
+      name: "Montaj ve Devreye Alma",
+      kind: "SERVICE",
+      unit: "Saat",
+      purchasePrice: 0,
+      salePrice: 1500,
+      stockQuantity: 0,
+      criticalLevel: 0,
+    },
+  ] as const;
+  for (const p of demoProducts) {
+    await prisma.product.upsert({
+      where: { tenantId_code: { tenantId: tenant.id, code: p.code } },
+      update: {},
+      create: { tenantId: tenant.id, vatRate: 20, ...p },
+    });
+  }
+
   // Yalnızca geliştirme: demo firma yöneticisi (görsel kontrol ve uçtan uca testler için).
   // Production'da seedDemoTenant hiç çalışmaz; bu değerler gerçek bir hesaba ait değildir.
   const demoEmail = process.env.SEED_DEMO_EMAIL ?? "demo@onmuhasebe.test";

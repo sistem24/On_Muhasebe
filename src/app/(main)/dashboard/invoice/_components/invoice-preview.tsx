@@ -11,12 +11,8 @@ import { downloadExportFile } from "@/lib/exports/client-download";
 
 import {
   formatInvoiceMoney,
-  getInvoiceDiscount,
-  getInvoiceSubtotal,
-  getInvoiceTax,
-  getInvoiceTaxOption,
-  getInvoiceTotal,
-  getLineAmount,
+  getLineView,
+  getTotalsView,
   INVOICE_PAPER_HEIGHT,
   INVOICE_PAPER_SCALE,
   INVOICE_PAPER_WIDTH,
@@ -42,29 +38,37 @@ export function InvoicePreview({ invoice }: { invoice: InvoiceFormValues }) {
   async function handleDownloadPdf() {
     setDownloadingPdf(true);
     try {
-      const taxOpt = getInvoiceTaxOption(invoice);
-      const fileName = `fatura-${invoice.referenceNumber.toLowerCase()}.pdf`;
+      const totals = getTotalsView(invoice);
+      const docNo = invoice.referenceNumber || "taslak";
+      const fileName = `fatura-${docNo.toLowerCase()}.pdf`;
+      const money = (v: number) => formatInvoiceMoney(v, invoice.currency);
       await downloadExportFile(
         {
           format: "pdf",
-          title: `Fatura: ${invoice.referenceNumber}`,
+          title: `Fatura: ${docNo}`,
           subtitle: `Düzenleyen: ${invoice.from.name} • Cari: ${invoice.to.name} • Tarih: ${invoice.issuedDate}`,
-          fileName: `fatura-${invoice.referenceNumber.toLowerCase()}`,
-          columns: ["Açıklama", "Adet", "Birim Fiyat", "Satır Toplamı"],
+          fileName: `fatura-${docNo.toLowerCase()}`,
+          columns: ["Açıklama", "Miktar", "Birim Fiyat", "İsk %", "KDV %", "Tutar"],
           rows: (invoice.items ?? []).map((it) => [
             it.description || "Ürün / Hizmet",
             String(it.quantity),
-            formatInvoiceMoney(it.unitPrice, invoice.currency),
-            formatInvoiceMoney(getLineAmount(it), invoice.currency),
+            money(it.unitPrice),
+            String(it.discountRate || 0),
+            String(it.vatRate),
+            money(getLineView(it).net),
           ]),
           summaryLines: [
-            { label: "Ara Toplam", value: formatInvoiceMoney(getInvoiceSubtotal(invoice), invoice.currency) },
-            { label: "İskonto", value: formatInvoiceMoney(getInvoiceDiscount(invoice), invoice.currency) },
-            {
-              label: `${taxOpt.name} (%${taxOpt.rate})`,
-              value: formatInvoiceMoney(getInvoiceTax(invoice), invoice.currency),
-            },
-            { label: "GENEL TOPLAM", value: formatInvoiceMoney(getInvoiceTotal(invoice), invoice.currency) },
+            { label: "Ara Toplam", value: money(totals.subtotal) },
+            { label: "İskonto", value: money(totals.discountTotal) },
+            { label: "KDV Matrahı", value: money(totals.netTotal) },
+            ...totals.vatBreakdown.map((row) => ({ label: `KDV (%${row.rate})`, value: money(row.vat) })),
+            { label: "GENEL TOPLAM", value: money(totals.grandTotal) },
+            ...(totals.withholdingTotal > 0
+              ? [
+                  { label: "Tevkif Edilen KDV", value: money(totals.withholdingTotal) },
+                  { label: "ÖDENECEK TUTAR", value: money(totals.payableTotal) },
+                ]
+              : []),
           ],
         },
         fileName,

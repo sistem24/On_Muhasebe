@@ -4,7 +4,7 @@ import { APP_CONFIG } from "@/config/app-config";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
 
-import type { InvoiceFormValues } from "./_components/data";
+import type { InvoiceFormValues, InvoiceToDetails } from "./_components/data";
 import { InvoiceWorkspace } from "./_components/invoice-workspace";
 
 export const metadata: Metadata = {
@@ -32,89 +32,102 @@ export default async function InvoicePage() {
     }),
     prisma.counterparty.findMany({
       where: { tenantId, isActive: true },
-      select: { id: true, name: true, email: true, address: true, taxOffice: true, taxNumber: true },
+      select: { id: true, name: true, email: true, address: true, taxOffice: true, taxNumber: true, currency: true },
       orderBy: { name: "asc" },
     }),
     prisma.product.findMany({
       where: { tenantId, isActive: true },
-      select: { id: true, code: true, name: true, kind: true, salePrice: true, purchasePrice: true, vatRate: true },
+      select: {
+        id: true,
+        code: true,
+        name: true,
+        kind: true,
+        unit: true,
+        salePrice: true,
+        purchasePrice: true,
+        vatRate: true,
+        stockQuantity: true,
+      },
       orderBy: { code: "asc" },
     }),
     prisma.invoice.findMany({
       where: { tenantId },
       include: {
         counterparty: {
-          select: { name: true, email: true, address: true, taxOffice: true, taxNumber: true },
-        },
-        items: {
-          include: {
-            product: { select: { name: true } },
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            address: true,
+            taxOffice: true,
+            taxNumber: true,
+            currency: true,
           },
         },
+        items: { include: { product: { select: { name: true } } } },
       },
       orderBy: { createdAt: "desc" },
       take: 40,
     }),
     prisma.invoiceDraft.findMany({
-      where: { tenantId, userId: ctx.user?.id },
+      where: { tenantId, userId: ctx.user.id },
       orderBy: { updatedAt: "desc" },
     }),
   ]);
 
   const fmtDate = (d: Date) => new Intl.DateTimeFormat("tr-TR", { dateStyle: "short" }).format(d);
+  const isoDate = (d: Date) => d.toISOString().slice(0, 10);
   const splitAddress = (raw?: string | null) =>
     raw
       ?.split(/\r?\n|,/)
       .map((s) => s.trim())
       .filter(Boolean) ?? [];
   const joinTax = (office?: string | null, num?: string | null) => [office, num].filter(Boolean).join(" / ");
+  const toClient = (c: (typeof counterparties)[number]): InvoiceToDetails => ({
+    id: c.id,
+    name: c.name,
+    email: c.email ?? "",
+    addressLines: splitAddress(c.address),
+    taxId: joinTax(c.taxOffice, c.taxNumber),
+    currency: c.currency,
+  });
 
   return (
     <InvoiceWorkspace
-      dbReady
-      tenantInfo={{
+      issuer={{
         name: tenantRecord?.name ?? ctx.tenant.name,
-        email: tenantRecord?.email ?? ctx.user?.email ?? "",
+        email: tenantRecord?.email ?? "",
         phone: tenantRecord?.phone ?? "",
         website: "",
         addressLines: splitAddress(tenantRecord?.address),
         taxId: joinTax(tenantRecord?.taxOffice, tenantRecord?.taxNumber),
-        issuerName: ctx.user?.name ?? "Firma Yetkilisi",
+        issuerName: ctx.user.name,
       }}
       bankAccounts={bankAccounts}
-      counterparties={counterparties.map((c) => ({
-        id: c.id,
-        name: c.name,
-        email: c.email ?? "",
-        addressLines: splitAddress(c.address),
-        taxId: joinTax(c.taxOffice, c.taxNumber),
-      }))}
+      counterparties={counterparties.map(toClient)}
       products={products.map((p) => ({
         id: p.id,
         code: p.code,
         name: p.name,
         kind: p.kind,
+        unit: p.unit,
         salePrice: Number(p.salePrice),
         purchasePrice: Number(p.purchasePrice),
         vatRate: Number(p.vatRate),
+        stockQuantity: Number(p.stockQuantity),
       }))}
       invoices={invoices.map((inv) => ({
         id: inv.id,
         invoiceNumber: inv.invoiceNumber,
         type: inv.type,
-        counterpartyId: inv.counterpartyId,
-        counterpartyName: inv.counterparty.name,
-        counterpartyEmail: inv.counterparty.email ?? "",
-        counterpartyAddressLines: splitAddress(inv.counterparty.address),
-        counterpartyTaxId: joinTax(inv.counterparty.taxOffice, inv.counterparty.taxNumber),
-        issueDateIso: inv.issueDate.toISOString().slice(0, 10),
-        dueDateIso: inv.dueDate ? inv.dueDate.toISOString().slice(0, 10) : inv.issueDate.toISOString().slice(0, 10),
+        counterparty: toClient(inv.counterparty),
+        issueDateIso: isoDate(inv.issueDate),
+        dueDateIso: isoDate(inv.dueDate ?? inv.issueDate),
         issueDate: fmtDate(inv.issueDate),
         currency: inv.currency,
-        subtotal: Number(inv.subtotal),
-        discountTotal: Number(inv.discountTotal),
-        vatTotal: Number(inv.vatTotal),
+        exchangeRate: Number(inv.exchangeRate),
         grandTotal: Number(inv.grandTotal),
+        payableTotal: Number(inv.payableTotal),
         paidAmount: Number(inv.paidAmount),
         status: inv.status,
         notes: inv.notes ?? "",
@@ -126,6 +139,7 @@ export default async function InvoicePage() {
           unitPrice: Number(it.unitPrice),
           discountRate: Number(it.discountRate),
           vatRate: Number(it.vatRate),
+          withholdingTenths: it.withholdingTenths,
         })),
       }))}
       drafts={drafts.map((d) => ({

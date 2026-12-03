@@ -16,14 +16,13 @@ import { InvoiceDetails } from "./invoice-details";
 import { InvoiceItems } from "./invoice-items";
 
 interface InvoiceFormProps {
-  dbReady: boolean;
   clients: InvoiceToDetails[];
   products: InvoiceProductOption[];
   bankAccounts: InvoiceBankOption[];
   onClientCreated: (client: InvoiceToDetails) => void;
 }
 
-export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClientCreated }: InvoiceFormProps) {
+export function InvoiceForm({ clients, products, bankAccounts, onClientCreated }: InvoiceFormProps) {
   const { register, setValue } = useFormContext<InvoiceFormValues>();
 
   return (
@@ -40,7 +39,7 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
 
           <Separator />
 
-          <ClientSelector dbReady={dbReady} clients={clients} onClientCreated={onClientCreated} />
+          <ClientSelector clients={clients} onClientCreated={onClientCreated} />
 
           <Separator />
 
@@ -64,7 +63,7 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
                       "from.paymentAccountName",
                       bank.branch ? `${bank.bankName} (${bank.branch})` : bank.bankName,
                     );
-                    setValue("from.routingNumber", bank.iban || bank.accountNumber || "");
+                    setValue("from.routingNumber", bank.iban ?? bank.accountNumber ?? "");
                   }}
                 >
                   <SelectTrigger className="w-full">

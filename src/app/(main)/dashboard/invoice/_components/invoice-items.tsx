@@ -5,100 +5,71 @@ import { DragDropProvider, type DragEndEvent } from "@dnd-kit/react";
 import { isSortable, useSortable } from "@dnd-kit/react/sortable";
 import { cn } from "cn";
 import { GripVertical, PackageSearch, Plus, Trash2 } from "lucide-react";
-import type { UseFormRegister, UseFormSetValue } from "react-hook-form";
-import { useFieldArray, useFormContext, useWatch } from "react-hook-form";
+import { Controller, useFieldArray, useFormContext, useWatch } from "react-hook-form";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { VAT_RATE_OPTIONS, WITHHOLDING_OPTIONS } from "@/lib/accounting/invoice-calc";
 
 import {
+  createLineFromProduct,
   formatInvoiceMoney,
-  getLineAmount,
+  getLineView,
   type InvoiceCurrency,
   type InvoiceFormValues,
   type InvoiceLineItem,
   type InvoiceProductOption,
-  mapVatRateToTaxId,
+  isPurchaseSide,
 } from "./data";
 
 export function InvoiceItems({ products }: { products: InvoiceProductOption[] }) {
-  const { control, register, setValue } = useFormContext<InvoiceFormValues>();
-  const { append, fields, move, remove } = useFieldArray({
-    control,
-    name: "items",
-    keyName: "fieldKey",
-  });
+  const { control } = useFormContext<InvoiceFormValues>();
+  const { append, fields, move, remove } = useFieldArray({ control, name: "items", keyName: "fieldKey" });
   const items = useWatch({ control, name: "items" }) ?? [];
   const currency = (useWatch({ control, name: "currency" }) ?? "TRY") as InvoiceCurrency;
   const invoiceType = useWatch({ control, name: "invoiceType" }) ?? "SALES";
 
   function handleDragEnd(event: DragEndEvent) {
     const { source } = event.operation;
-
-    if (event.canceled || !isSortable(source) || source.initialIndex === source.index) {
-      return;
-    }
-
+    if (event.canceled || !isSortable(source) || source.initialIndex === source.index) return;
     move(source.initialIndex, source.index);
-  }
-
-  function handleAddItem() {
-    const first = products[0];
-    const isPurchase = invoiceType === "PURCHASE" || invoiceType === "PURCHASE_RETURN";
-    append({
-      id: `item-${Date.now()}`,
-      productId: first?.id ?? "",
-      description: first?.name ?? "",
-      quantity: 1,
-      unitPrice: first ? (isPurchase ? first.purchasePrice : first.salePrice) : 0,
-    });
   }
 
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-card-title">Fatura Kalemleri</h2>
-        <Button type="button" variant="ghost" size="sm" onClick={handleAddItem}>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => append(createLineFromProduct(undefined, invoiceType))}
+        >
           <Plus data-icon="inline-start" />
           Kalem Ekle
         </Button>
       </div>
 
-      <div className="flex flex-col gap-2">
-        <div className="text-muted-foreground text-caption hidden items-center gap-2 px-1 font-medium md:grid md:grid-cols-[24px_minmax(0,1fr)_68px_110px_108px_32px]">
-          <span />
-          <span>Açıklama / Stok</span>
-          <span className="px-2">Adet</span>
-          <span className="px-2">Birim Fiyat</span>
-          <span className="text-right">Satır Toplamı</span>
-          <span />
+      <DragDropProvider onDragEnd={handleDragEnd}>
+        <div className="flex flex-col gap-3">
+          {fields.map((field, index) => (
+            <SortableInvoiceItemRow
+              key={field.fieldKey}
+              id={field.fieldKey}
+              index={index}
+              item={items[index]}
+              currency={currency}
+              purchaseSide={isPurchaseSide(invoiceType)}
+              products={products}
+              canRemove={fields.length > 1}
+              onRemove={() => remove(index)}
+            />
+          ))}
         </div>
-
-        <DragDropProvider onDragEnd={handleDragEnd}>
-          <div className="flex flex-col gap-3">
-            {fields.map((field, index) => (
-              <SortableInvoiceItemRow
-                key={field.id}
-                id={field.id}
-                index={index}
-                item={items[index]}
-                currency={currency}
-                invoiceType={invoiceType}
-                products={products}
-                register={register}
-                setValue={setValue}
-                onRemove={() => {
-                  if (fields.length > 1) {
-                    remove(index);
-                  }
-                }}
-              />
-            ))}
-          </div>
-        </DragDropProvider>
-      </div>
+      </DragDropProvider>
     </section>
   );
 }
@@ -108,23 +79,23 @@ function SortableInvoiceItemRow({
   index,
   item,
   currency,
-  invoiceType,
+  purchaseSide,
   products,
-  register,
-  setValue,
+  canRemove,
   onRemove,
 }: {
   id: string;
   index: number;
   item?: InvoiceLineItem;
   currency: InvoiceCurrency;
-  invoiceType: string;
+  purchaseSide: boolean;
   products: InvoiceProductOption[];
-  register: UseFormRegister<InvoiceFormValues>;
-  setValue: UseFormSetValue<InvoiceFormValues>;
+  canRemove: boolean;
   onRemove: () => void;
 }) {
+  const { control, register, setValue, formState } = useFormContext<InvoiceFormValues>();
   const [pickerOpen, setPickerOpen] = React.useState(false);
+  const [query, setQuery] = React.useState("");
   const { handleRef, isDragging, ref } = useSortable({
     id,
     index,
@@ -134,108 +105,208 @@ function SortableInvoiceItemRow({
     modifiers: [RestrictToVerticalAxis],
   });
 
-  const isPurchase = invoiceType === "PURCHASE" || invoiceType === "PURCHASE_RETURN";
+  const selected = products.find((p) => p.id === item?.productId);
+  const line = getLineView(item);
+  const lineError = formState.errors.items?.[index];
+  const filtered = React.useMemo(() => {
+    const q = query.trim().toLocaleLowerCase("tr");
+    if (!q) return products;
+    return products.filter(
+      (p) => p.name.toLocaleLowerCase("tr").includes(q) || p.code.toLocaleLowerCase("tr").includes(q),
+    );
+  }, [products, query]);
+
+  function pickProduct(product: InvoiceProductOption) {
+    const opts = { shouldDirty: true, shouldValidate: true };
+    setValue(`items.${index}.productId`, product.id, opts);
+    setValue(`items.${index}.description`, product.name, opts);
+    setValue(`items.${index}.unitPrice`, purchaseSide ? product.purchasePrice : product.salePrice, opts);
+    setValue(`items.${index}.vatRate`, product.vatRate, opts);
+    setPickerOpen(false);
+    setQuery("");
+  }
 
   return (
     <div
       ref={ref}
       className={cn(
-        "grid min-w-0 grid-cols-[24px_minmax(0,0.8fr)_minmax(0,1fr)_32px] items-center gap-2 rounded-lg md:grid-cols-[24px_minmax(0,1fr)_68px_110px_108px_32px]",
+        "bg-muted/30 flex flex-col gap-2 rounded-lg border p-2.5",
         isDragging && "relative z-10 opacity-50",
       )}
     >
-      <Button
-        ref={handleRef}
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="text-muted-foreground -ml-2 cursor-grab active:cursor-grabbing"
-        aria-label={`Sırala ${id}`}
-      >
-        <GripVertical />
-      </Button>
+      <div className="grid min-w-0 grid-cols-[24px_minmax(0,1fr)_32px] items-center gap-2">
+        <Button
+          ref={handleRef}
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground -ml-1 cursor-grab active:cursor-grabbing"
+          aria-label={`${index + 1}. kalemi taşı`}
+        >
+          <GripVertical />
+        </Button>
 
-      <InputGroup className="min-w-0 max-md:col-span-3">
-        <InputGroupInput
-          className="text-body"
-          placeholder="Ürün veya hizmet açıklaması"
-          aria-label={`Kalem ${index + 1} açıklama`}
-          {...register(`items.${index}.description` as const)}
-        />
-        <InputGroupAddon align="inline-end">
-          <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
-            <PopoverTrigger asChild>
-              <InputGroupButton size="icon-xs" title="Stok / Hizmet Kartından Seç">
-                <PackageSearch className="size-3.5" />
-              </InputGroupButton>
-            </PopoverTrigger>
-            <PopoverContent align="end" className="w-72 p-2">
-              <div className="text-muted-foreground text-caption mb-1.5 px-2 font-medium">Stok / Hizmet Kartları</div>
-              <div className="max-h-56 space-y-1 overflow-y-auto">
-                {products.map((prod) => (
-                  <button
-                    key={prod.id}
-                    type="button"
-                    className="hover:bg-accent text-caption flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left transition-colors"
-                    onClick={() => {
-                      setValue(`items.${index}.productId`, prod.id, { shouldDirty: true });
-                      setValue(`items.${index}.description`, prod.name, { shouldDirty: true });
-                      setValue(`items.${index}.unitPrice`, isPurchase ? prod.purchasePrice : prod.salePrice, {
-                        shouldDirty: true,
-                      });
-                      setValue("taxId", mapVatRateToTaxId(prod.vatRate), { shouldDirty: true });
-                      setPickerOpen(false);
-                    }}
-                  >
-                    <span className="truncate font-medium">
-                      {prod.code} — {prod.name}
-                    </span>
-                    <span className="text-muted-foreground shrink-0 pl-2 tabular-nums">
-                      {formatInvoiceMoney(isPurchase ? prod.purchasePrice : prod.salePrice, currency)}
-                    </span>
-                  </button>
-                ))}
-                {products.length === 0 ? (
-                  <div className="text-muted-foreground text-caption px-2 py-3 text-center">
-                    Kayıtlı ürün bulunamadı.
-                  </div>
-                ) : null}
-              </div>
-            </PopoverContent>
-          </Popover>
-        </InputGroupAddon>
-      </InputGroup>
+        <InputGroup className="min-w-0" data-invalid={Boolean(lineError?.productId) || undefined}>
+          <InputGroupInput
+            className="text-body"
+            placeholder="Stok/hizmet kartı seçin"
+            aria-label={`${index + 1}. kalem açıklama`}
+            aria-invalid={Boolean(lineError?.productId)}
+            {...register(`items.${index}.description` as const)}
+          />
+          <InputGroupAddon align="inline-end">
+            <Popover open={pickerOpen} onOpenChange={setPickerOpen}>
+              <PopoverTrigger asChild>
+                <InputGroupButton
+                  size="icon-xs"
+                  title="Stok / hizmet kartından seç"
+                  aria-label="Stok / hizmet kartından seç"
+                >
+                  <PackageSearch className="size-3.5" />
+                </InputGroupButton>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-80 p-2">
+                <Input
+                  autoFocus
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Kod veya ad ile ara"
+                  className="text-body mb-2 h-8"
+                  aria-label="Stok / hizmet ara"
+                />
+                <div className="max-h-60 space-y-0.5 overflow-y-auto">
+                  {filtered.map((prod) => (
+                    <button
+                      key={prod.id}
+                      type="button"
+                      className="hover:bg-accent text-caption flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-left transition-colors"
+                      onClick={() => pickProduct(prod)}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium">{prod.name}</span>
+                        <span className="text-muted-foreground block">
+                          {prod.code}
+                          {prod.kind !== "SERVICE" ? ` · Stok: ${prod.stockQuantity} ${prod.unit}` : " · Hizmet"}
+                        </span>
+                      </span>
+                      <span className="text-muted-foreground shrink-0 tabular-nums">
+                        {formatInvoiceMoney(purchaseSide ? prod.purchasePrice : prod.salePrice, currency)}
+                      </span>
+                    </button>
+                  ))}
+                  {filtered.length === 0 ? (
+                    <div className="text-muted-foreground text-caption px-2 py-3 text-center">
+                      Eşleşen stok/hizmet kartı yok.
+                    </div>
+                  ) : null}
+                </div>
+              </PopoverContent>
+            </Popover>
+          </InputGroupAddon>
+        </InputGroup>
 
-      <Input
-        type="number"
-        min="0.01"
-        step="any"
-        className="text-body tabular-nums max-md:col-start-2 max-md:row-start-2"
-        aria-label={`Kalem ${index + 1} adet`}
-        {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
-      />
-      <Input
-        type="number"
-        min="0"
-        step="0.01"
-        className="text-body tabular-nums max-md:col-start-3 max-md:row-start-2"
-        aria-label={`Kalem ${index + 1} birim fiyat`}
-        {...register(`items.${index}.unitPrice` as const, { valueAsNumber: true })}
-      />
-      <div className="text-body min-w-0 text-right font-medium tabular-nums max-md:col-span-3 max-md:col-start-2 max-md:row-start-3 max-md:flex max-md:items-center max-md:justify-between max-md:text-left">
-        <span className="text-muted-foreground hidden max-md:inline">Satır toplamı</span>
-        <span className="truncate">{formatInvoiceMoney(getLineAmount(item), currency)}</span>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon-sm"
+          aria-label={`${index + 1}. kalemi sil`}
+          disabled={!canRemove}
+          onClick={onRemove}
+        >
+          <Trash2 />
+        </Button>
       </div>
-      <Button
-        type="button"
-        variant="ghost"
-        size="icon-sm"
-        className="max-md:col-start-4 max-md:row-start-2"
-        aria-label={`Kalem ${index + 1} sil`}
-        onClick={onRemove}
-      >
-        <Trash2 />
-      </Button>
+
+      {/* Tek kopya alanlar: aynı form alanını iki kez kaydetmek (mobil/masaüstü) değerleri bozar. */}
+      <div className="grid grid-cols-2 items-center gap-2 sm:grid-cols-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)_88px_112px_136px] lg:pl-8">
+        <InputGroup>
+          <InputGroupInput
+            type="number"
+            min="0"
+            step="any"
+            className="text-body tabular-nums"
+            aria-label={`${index + 1}. kalem miktar`}
+            {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
+          />
+          <InputGroupAddon align="inline-end" className="text-caption">
+            {selected?.unit ?? "Adet"}
+          </InputGroupAddon>
+        </InputGroup>
+        <InputGroup>
+          <InputGroupInput
+            type="number"
+            min="0"
+            step="0.0001"
+            className="text-body tabular-nums"
+            aria-label={`${index + 1}. kalem birim fiyat`}
+            {...register(`items.${index}.unitPrice` as const, { valueAsNumber: true })}
+          />
+          <InputGroupAddon align="inline-end" className="text-caption">
+            {currency}
+          </InputGroupAddon>
+        </InputGroup>
+        <InputGroup>
+          <InputGroupInput
+            type="number"
+            min="0"
+            max="100"
+            step="0.01"
+            className="text-body tabular-nums"
+            aria-label={`${index + 1}. kalem iskonto oranı`}
+            {...register(`items.${index}.discountRate` as const, { valueAsNumber: true })}
+          />
+          <InputGroupAddon align="inline-end" className="text-caption">
+            % İsk.
+          </InputGroupAddon>
+        </InputGroup>
+        <Controller
+          control={control}
+          name={`items.${index}.vatRate`}
+          render={({ field }) => (
+            <Select value={String(field.value)} onValueChange={(v) => field.onChange(Number(v))}>
+              <SelectTrigger size="sm" className="text-body w-full" aria-label={`${index + 1}. kalem KDV oranı`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {VAT_RATE_OPTIONS.map((rate) => (
+                  <SelectItem key={rate} value={String(rate)}>
+                    KDV %{rate}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+        <Controller
+          control={control}
+          name={`items.${index}.withholdingTenths`}
+          render={({ field }) => (
+            <Select value={String(field.value ?? 0)} onValueChange={(v) => field.onChange(Number(v))}>
+              <SelectTrigger size="sm" className="text-body w-full" aria-label={`${index + 1}. kalem KDV tevkifatı`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {WITHHOLDING_OPTIONS.map((opt) => (
+                  <SelectItem key={opt.value} value={String(opt.value)}>
+                    {opt.value === 0 ? opt.label : `Tevkifat ${opt.label}`}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        />
+      </div>
+      <div className="text-body flex min-w-0 items-center justify-end gap-3 px-1">
+        {line.withheldVat > 0 ? (
+          <span className="text-caption text-muted-foreground truncate">
+            Tevkifat {formatInvoiceMoney(line.withheldVat, currency)}
+          </span>
+        ) : null}
+        <span className="font-medium tabular-nums">{formatInvoiceMoney(line.lineTotal, currency)}</span>
+      </div>
+      {lineError?.productId?.message ? (
+        <p className="text-destructive text-caption px-1">{lineError.productId.message}</p>
+      ) : null}
     </div>
   );
 }

@@ -54,8 +54,8 @@ export function AppSidebar({ tenantName, hiddenModules, user, isAuthenticated, .
               <Link prefetch={false} href="/dashboard/default">
                 <AppLogo />
                 <div className="grid min-w-0 flex-1 text-left leading-tight">
-                  <span className="truncate text-sm font-semibold">{APP_CONFIG.name}</span>
-                  <span className="text-muted-foreground truncate text-[11px]">{tenantName}</span>
+                  <span className="text-body truncate font-semibold">{APP_CONFIG.name}</span>
+                  <span className="text-muted-foreground text-caption truncate">{tenantName}</span>
                 </div>
               </Link>
             </SidebarMenuButton>

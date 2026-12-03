@@ -20,14 +20,14 @@ export default function LoginV2() {
     <>
       <div className="mx-auto flex w-full flex-col justify-center space-y-8 sm:w-[360px]">
         <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-medium">Hesabınıza Giriş Yapın</h1>
-          <p className="text-muted-foreground text-sm">Devam etmek için e-posta ve şifrenizi giriniz.</p>
+          <h1 className="text-page-title font-medium">Hesabınıza Giriş Yapın</h1>
+          <p className="text-muted-foreground text-body">Devam etmek için e-posta ve şifrenizi giriniz.</p>
         </div>
         <LoginForm />
       </div>
 
       <div className="absolute top-5 flex w-full justify-end px-10">
-        <div className="text-muted-foreground text-sm">
+        <div className="text-muted-foreground text-body">
           Henüz firma hesabınız yok mu?{" "}
           <Link prefetch={false} className="text-foreground underline-offset-4 hover:underline" href="register">
             Kayıt Ol
@@ -36,8 +36,8 @@ export default function LoginV2() {
       </div>
 
       <div className="absolute bottom-5 flex w-full justify-between px-10">
-        <div className="text-sm">{APP_CONFIG.copyright}</div>
-        <div className="flex items-center gap-1 text-sm">
+        <div className="text-body">{APP_CONFIG.copyright}</div>
+        <div className="text-body flex items-center gap-1">
           <Globe className="text-muted-foreground size-4" />
           TR
         </div>

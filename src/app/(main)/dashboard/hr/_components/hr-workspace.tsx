@@ -308,7 +308,7 @@ export function HrWorkspace({
                     <TableRow key={emp.id}>
                       <TableCell className="font-medium">{emp.fullName}</TableCell>
                       <TableCell>{emp.title ?? "—"}</TableCell>
-                      <TableCell className="font-mono text-xs">{emp.hireDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{emp.hireDate}</TableCell>
                       <TableCell className="text-right">
                         <MoneyText amount={emp.netSalary} />
                       </TableCell>
@@ -422,7 +422,7 @@ export function HrWorkspace({
                 <TableBody>
                   {payments.map((p) => (
                     <TableRow key={p.id}>
-                      <TableCell className="font-mono text-xs">{p.paymentDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{p.paymentDate}</TableCell>
                       <TableCell className="font-medium">{p.employeeName}</TableCell>
                       <TableCell>
                         <StatusBadge label={p.type} tone="info" />
@@ -450,11 +450,11 @@ export function HrWorkspace({
             <CardContent>
               <form onSubmit={onBulkAttendance} className="grid grid-cols-1 gap-3 md:grid-cols-5">
                 <div className="space-y-1">
-                  <Label className="text-xs">Yoklama Tarihi</Label>
+                  <Label className="text-caption">Yoklama Tarihi</Label>
                   <Input type="date" value={attDate} onChange={(e) => setAttDate(e.target.value)} required />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Durum</Label>
+                  <Label className="text-caption">Durum</Label>
                   <Select value={attStatus} onValueChange={(v) => setAttStatus(v as AttendanceStatus)}>
                     <SelectTrigger>
                       <SelectValue />
@@ -469,11 +469,11 @@ export function HrWorkspace({
                   </Select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Normal Saat</Label>
+                  <Label className="text-caption">Normal Saat</Label>
                   <Input type="number" step="0.5" value={attHours} onChange={(e) => setAttHours(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Fazla Mesai (Saat)</Label>
+                  <Label className="text-caption">Fazla Mesai (Saat)</Label>
                   <Input
                     type="number"
                     step="0.5"
@@ -510,7 +510,7 @@ export function HrWorkspace({
                   <TableRow>
                     <TableHead>Personel</TableHead>
                     {daysInGrid.map((d) => (
-                      <TableHead key={`h-${d}`} className="px-1 text-center font-mono text-[length:var(--fs-caption)]">
+                      <TableHead key={`h-${d}`} className="text-caption px-1 text-center font-mono">
                         {d}
                       </TableHead>
                     ))}
@@ -527,10 +527,7 @@ export function HrWorkspace({
                         const rec = dayMap.get(d);
                         const meta = rec ? ATTENDANCE_SHORT[rec.status] : null;
                         return (
-                          <TableCell
-                            key={`${emp.id}-${d}`}
-                            className="px-1 text-center font-mono text-[length:var(--fs-caption)]"
-                          >
+                          <TableCell key={`${emp.id}-${d}`} className="text-caption px-1 text-center font-mono">
                             {meta ? meta.code : "·"}
                           </TableCell>
                         );
@@ -641,7 +638,7 @@ export function HrWorkspace({
                           <TableCell>
                             <StatusBadge label={l.leaveType} tone="info" />
                           </TableCell>
-                          <TableCell className="font-mono text-xs">
+                          <TableCell className="text-caption font-mono">
                             {l.startDate} — {l.endDate}
                           </TableCell>
                           <TableCell className="text-right font-mono tabular-nums">{l.daysCount}</TableCell>

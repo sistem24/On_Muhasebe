@@ -162,10 +162,10 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
             {data.criticalProducts.map((p) => (
               <div
                 key={p.id}
-                className="border-border flex flex-wrap items-center justify-between gap-2 rounded-md border p-2.5 text-sm"
+                className="border-border text-body flex flex-wrap items-center justify-between gap-2 rounded-md border p-2.5"
               >
                 <div className="min-w-0 flex-1">
-                  <span className="text-muted-foreground font-mono text-xs">{p.code}</span>
+                  <span className="text-muted-foreground text-caption font-mono">{p.code}</span>
                   <div className="truncate font-medium">{p.name}</div>
                 </div>
                 <StatusBadge
@@ -198,7 +198,7 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
                   <card.icon className="text-primary size-4" />
                 </div>
                 <CardTitle>
-                  <MoneyText amount={card.value} tone={card.tone} className="text-xl" />
+                  <MoneyText amount={card.value} tone={card.tone} size="kpi" />
                 </CardTitle>
               </CardHeader>
             </Card>
@@ -241,17 +241,17 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
             <div className="grid grid-cols-3 gap-2 text-center">
               <div className="border-border rounded-lg border p-3">
                 <Users className="text-primary mx-auto mb-1 size-4" />
-                <div className="font-mono text-lg font-semibold tabular-nums">{data.counts.counterparties}</div>
+                <div className="text-kpi tabular-nums">{data.counts.counterparties}</div>
                 <Typography variant="caption">Cari</Typography>
               </div>
               <div className="border-border rounded-lg border p-3">
                 <Package className="text-primary mx-auto mb-1 size-4" />
-                <div className="font-mono text-lg font-semibold tabular-nums">{data.counts.products}</div>
+                <div className="text-kpi tabular-nums">{data.counts.products}</div>
                 <Typography variant="caption">Stok/Hiz.</Typography>
               </div>
               <div className="border-border rounded-lg border p-3">
                 <Factory className="text-primary mx-auto mb-1 size-4" />
-                <div className="font-mono text-lg font-semibold tabular-nums">{data.counts.employees}</div>
+                <div className="text-kpi tabular-nums">{data.counts.employees}</div>
                 <Typography variant="caption">Personel</Typography>
               </div>
             </div>

@@ -363,7 +363,7 @@ export function LogisticsWorkspace({
                   placeholder="Satış Fiyatı"
                 />
                 <div className="space-y-1">
-                  <Label className="text-xs">Geçerlilik Tarihi</Label>
+                  <Label className="text-caption">Geçerlilik Tarihi</Label>
                   <Input type="date" value={quoteValid} onChange={(e) => setQuoteValid(e.target.value)} />
                 </div>
                 <div className="flex items-end md:col-span-5">
@@ -383,7 +383,7 @@ export function LogisticsWorkspace({
                 <CardDescription>Onaylanan teklifleri tek tıkla faturaya dönüştürebilirsiniz.</CardDescription>
               </div>
               <div className="flex flex-wrap items-center gap-2">
-                <Label className="text-xs whitespace-nowrap">Min. Kâr %:</Label>
+                <Label className="text-caption whitespace-nowrap">Min. Kâr %:</Label>
                 <Input
                   type="number"
                   className="w-24"
@@ -426,7 +426,7 @@ export function LogisticsWorkspace({
                       <TableRow key={q.id}>
                         <TableCell className="font-mono font-medium">{q.quoteNumber}</TableCell>
                         <TableCell>{q.counterpartyName}</TableCell>
-                        <TableCell className="font-mono text-xs">{q.validUntil}</TableCell>
+                        <TableCell className="text-caption font-mono">{q.validUntil}</TableCell>
                         <TableCell className="text-right">
                           <MoneyText amount={q.totalCost} />
                         </TableCell>
@@ -460,7 +460,7 @@ export function LogisticsWorkspace({
                                 </Button>
                                 <Input
                                   placeholder="Ret nedeni"
-                                  className="h-8 w-28 text-xs"
+                                  className="text-caption h-8 w-28"
                                   value={rejectReasons[q.id] ?? ""}
                                   onChange={(e) => setRejectReasons((prev) => ({ ...prev, [q.id]: e.target.value }))}
                                 />
@@ -576,7 +576,7 @@ export function LogisticsWorkspace({
                       <TableCell className="font-mono font-medium">{ord.orderNumber}</TableCell>
                       <TableCell>{ord.direction === "SALES" ? "Alınan (Satış)" : "Verilen (Alış)"}</TableCell>
                       <TableCell>{ord.counterpartyName}</TableCell>
-                      <TableCell className="font-mono text-xs">{ord.orderDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{ord.orderDate}</TableCell>
                       <TableCell className="text-right">
                         <MoneyText amount={ord.totalAmount} />
                       </TableCell>
@@ -682,7 +682,7 @@ export function LogisticsWorkspace({
                         <TableCell>{wb.direction === "SALES" ? "Satış Sevkiyat" : "Alış Mal Kabul"}</TableCell>
                         <TableCell>{wb.counterpartyName}</TableCell>
                         <TableCell>
-                          <div className="space-y-1 text-xs">
+                          <div className="text-caption space-y-1">
                             {wb.items.map((it) => {
                               const pending = it.shippedQty - it.invoicedQty;
                               return (
@@ -697,7 +697,7 @@ export function LogisticsWorkspace({
                                       step="0.01"
                                       min="0"
                                       max={pending}
-                                      className="h-7 w-20 text-xs"
+                                      className="text-caption h-7 w-20"
                                       value={partialQtyMap[it.id] ?? String(pending)}
                                       onChange={(e) =>
                                         setPartialQtyMap((prev) => ({ ...prev, [it.id]: e.target.value }))

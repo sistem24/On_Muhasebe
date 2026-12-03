@@ -63,15 +63,18 @@ Her faz sonunda: commit + GitHub’a push + kısa demo/ekran görüntüsü + ona
 - [x] GitHub Actions CI: `.github/workflows/ci.yml` (check + typecheck + build)
 - Not: Çalıştırma `next start` + PM2 ile yapılacak (`standalone` gerekmiyor; sürüm klasörü + `current` bağı ile geri alma).
 
-### FAZ 1 — Ortak tasarım sistemi ve tipografi tutarlılığı (≈2–3 gün)
-Amaç: Landing, Tenant ve Admin’de başlık/alt başlık/gövde/etiket/renk **tek kaynaktan** gelsin.
-- [ ] Tipografi ölçeğinin son hâli: `--fs-*` token’ları + satır yüksekliği/ağırlık/harf aralığı token’ları (`globals.css`), mobil ölçek
-- [ ] `Typography` varyantlarını Tailwind v4 `@utility`/`@theme` ile `text-page-title`, `text-section-title` gibi semantik sınıflara çevirme (hem JSX hem CSS’te kullanılabilir)
-- [ ] Ortak kalıplar: `PageHeader`, `SectionHeader`, `StatCard`, `EmptyState`, `FormSection`, `DataTableShell`, `MoneyText`, `StatusBadge` (mevcutların tamamlanması)
-- [ ] Tüm tenant ekranlarında `PageHeader` kullanımı; ham `text-[13px]`, hex renkler, rastgele `font-bold` temizliği
-- [ ] Denetim betiği: `npm run check:typography` (keyfi boyut/hex/izinsiz ağırlık bulursa hata) → CI’a eklenir
-- [ ] Varsayılan tema: `BST_FUSION` + açık/koyu mod; diğer presetler tenant tercihi olarak kalır
-- [ ] Bu fazda `saas-tipografi` becerisi kullanılacak
+### FAZ 1 — Ortak tasarım sistemi ve tipografi tutarlılığı ✅ (2026-12-03)
+Karar: **Şablona sadık ölçek** (Studio Admin): sayfa başlığı 30px/400, bölüm 18px/600, kart başlığı 16px/500, KPI 24px/600, gövde 14px, tablo 13px, yardımcı 12px, üst etiket 11px BÜYÜK HARF; Landing için display 32–48px ve lead 18px.
+- [x] Rol token'ları `globals.css` → `--text-<rol>` (boyut + satır yüksekliği + ağırlık + harf aralığı); kullanıcı yazı ölçeği (sm/md/lg) rollere bağlı
+- [x] `src/lib/cn.ts` + `turbopack.resolveAlias`: `cn` artık rol sınıflarını renk sanıp silmiyor (shadcn bileşenleri dâhil)
+- [x] `Typography`, `PageHeader` (şablondaki başlık düzeni), yeni `SectionHeader`, `MoneyText size` (table/body/kpi/hero)
+- [x] Hiçbir yerden kullanılmayan 66 şablon demo dosyası silindi (İngilizce mock KPI kartları, shipments vb.)
+- [x] Tüm ekranlar rollere taşındı: `text-xs/sm` → `text-caption/body`, büyük boyutlar bağlamına göre elle; ham palet renkleri → `success/warning/muted` token'ları
+- [x] Bekçi: `npm run check:typography` (`scripts/tipografi-denetim.mjs --strict`) — CI'da; 0 ihlal
+- [x] Yan bulgular düzeltildi: auth istemcisi sabit `localhost:3000`'e gidiyordu (artık aynı köken), `-₺0,00` gösterimi, İngilizce kök 404 sayfası
+- [x] Seed'e geliştirme için demo yönetici (`.env.example` → `SEED_DEMO_*`)
+- Not: `src/components/ui` içindeki shadcn varsayılan boyutları (ör. `CardTitle` 16px) değiştirilmedi; varsayılan ölçekte rollerle birebir aynı.
+- Faz 3'e kalan: `profile` ekranı hâlâ şablonun İngilizce mock verisi; `invoice-paper` basılı kağıt olduğu için bilinçli istisna.
 
 ### FAZ 2 — Tenant çekirdeği: kimlik, yetki, izolasyon (≈3–4 gün)
 - [ ] `proxy.ts` aktif: `/dashboard/*` ve `/admin/*` için oturum kontrolü, host tabanlı yönlendirme

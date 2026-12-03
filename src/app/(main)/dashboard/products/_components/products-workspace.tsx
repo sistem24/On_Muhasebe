@@ -230,7 +230,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                 </Select>
                 <Input placeholder="Birim (Adet, Kg, Saat)" value={unit} onChange={(e) => setUnit(e.target.value)} />
                 <div className="space-y-1">
-                  <Label className="text-xs">Alış Fiyatı</Label>
+                  <Label className="text-caption">Alış Fiyatı</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -239,15 +239,15 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Satış Fiyatı</Label>
+                  <Label className="text-caption">Satış Fiyatı</Label>
                   <Input type="number" step="0.01" value={salePrice} onChange={(e) => setSalePrice(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">KDV %</Label>
+                  <Label className="text-caption">KDV %</Label>
                   <Input type="number" step="1" value={vatRate} onChange={(e) => setVatRate(e.target.value)} />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Başlangıç Stoğu</Label>
+                  <Label className="text-caption">Başlangıç Stoğu</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -257,7 +257,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs">Kritik Eşik</Label>
+                  <Label className="text-caption">Kritik Eşik</Label>
                   <Input
                     type="number"
                     step="0.01"
@@ -298,7 +298,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                     const isCritical = p.kind !== "SERVICE" && p.stockQuantity < p.criticalLevel;
                     return (
                       <TableRow key={p.id}>
-                        <TableCell className="font-mono text-xs">{p.code}</TableCell>
+                        <TableCell className="text-caption font-mono">{p.code}</TableCell>
                         <TableCell className="font-medium">{p.name}</TableCell>
                         <TableCell>
                           <StatusBadge label={meta.label} tone={meta.tone} />
@@ -403,7 +403,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                 <TableBody>
                   {priceHistory.map((h) => (
                     <TableRow key={h.id}>
-                      <TableCell className="font-mono text-xs">{h.changedAt}</TableCell>
+                      <TableCell className="text-caption font-mono">{h.changedAt}</TableCell>
                       <TableCell>
                         <Typography variant="label">{h.productCode}</Typography>
                         <Typography variant="caption" className="block">
@@ -493,7 +493,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                 <TableBody>
                   {movements.map((m) => (
                     <TableRow key={m.id}>
-                      <TableCell className="font-mono text-xs">{m.movementDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{m.movementDate}</TableCell>
                       <TableCell className="font-medium">
                         {m.productCode} — {m.productName}
                       </TableCell>
@@ -503,7 +503,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                       <TableCell className="text-right font-mono tabular-nums">
                         {m.quantity > 0 ? `+${m.quantity}` : m.quantity}
                       </TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{m.notes ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground text-caption">{m.notes ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

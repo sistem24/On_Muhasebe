@@ -8,10 +8,10 @@ export function Intro() {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-3">
-        <h1 className="text-2xl leading-snug font-medium tracking-tight text-balance sm:text-3xl" id="hero-title">
+        <h1 className="text-page-title font-medium text-balance" id="hero-title">
           KOBİ&apos;ler için yeni nesil ön muhasebe, üretim, İK ve varlık yönetim platformu.
         </h1>
-        <p className="text-muted-foreground text-sm leading-6 sm:text-base">
+        <p className="text-muted-foreground text-body sm:text-lead">
           Çoklu kiracılı (Multi-Tenant) altyapı, yapay zeka asistanı ve tek merkezden yönetilen tutarlı tasarım sistemi
           ile işletmenizin tüm finansal ve operasyonel süreçlerini yönetin.
         </p>

@@ -20,8 +20,8 @@ export default function RegisterV2() {
     <>
       <div className="mx-auto flex w-full flex-col justify-center space-y-6 sm:w-[380px]">
         <div className="space-y-2 text-center">
-          <h1 className="text-3xl font-medium">Yeni Firma Oluştur</h1>
-          <p className="text-muted-foreground text-sm">
+          <h1 className="text-page-title font-medium">Yeni Firma Oluştur</h1>
+          <p className="text-muted-foreground text-body">
             İşletmenizi dakikalar içinde ön muhasebeye hazır hale getirin.
           </p>
         </div>
@@ -29,7 +29,7 @@ export default function RegisterV2() {
       </div>
 
       <div className="absolute top-5 flex w-full justify-end px-10">
-        <div className="text-muted-foreground text-sm">
+        <div className="text-muted-foreground text-body">
           Zaten hesabınız var mı?{" "}
           <Link prefetch={false} className="text-foreground underline-offset-4 hover:underline" href="login">
             Giriş Yap
@@ -38,8 +38,8 @@ export default function RegisterV2() {
       </div>
 
       <div className="absolute bottom-5 flex w-full justify-between px-10">
-        <div className="text-sm">{APP_CONFIG.copyright}</div>
-        <div className="flex items-center gap-1 text-sm">
+        <div className="text-body">{APP_CONFIG.copyright}</div>
+        <div className="text-body flex items-center gap-1">
           <Globe className="text-muted-foreground size-4" />
           TR
         </div>

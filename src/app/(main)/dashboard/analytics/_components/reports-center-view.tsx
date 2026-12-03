@@ -58,7 +58,7 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
           <CardHeader className="pb-2">
             <CardDescription>Toplam Stok Maliyet Değeri</CardDescription>
             <CardTitle>
-              <MoneyText amount={data.stockValuation} className="text-xl" />
+              <MoneyText amount={data.stockValuation} size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -66,7 +66,7 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
           <CardHeader className="pb-2">
             <CardDescription>Üretim Malzeme Maliyeti</CardDescription>
             <CardTitle>
-              <MoneyText amount={data.productionTotalCost} className="text-xl" />
+              <MoneyText amount={data.productionTotalCost} size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -74,7 +74,7 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
           <CardHeader className="pb-2">
             <CardDescription>Toplam Personel Ödemeleri</CardDescription>
             <CardTitle>
-              <MoneyText amount={data.payrollTotal} className="text-xl" />
+              <MoneyText amount={data.payrollTotal} size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -240,11 +240,11 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
                 <TableBody>
                   {data.operations.map((op) => (
                     <TableRow key={op.id}>
-                      <TableCell className="font-mono text-xs">{op.date}</TableCell>
+                      <TableCell className="text-caption font-mono">{op.date}</TableCell>
                       <TableCell>
                         <StatusBadge label={op.module} tone="info" />
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{op.reference}</TableCell>
+                      <TableCell className="text-caption font-mono">{op.reference}</TableCell>
                       <TableCell>{op.description}</TableCell>
                       <TableCell className="text-right">
                         <MoneyText amount={op.amount} tone="auto" />

@@ -299,7 +299,7 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
                       const badgeMeta = ACTION_TONE_MAP[log.action];
                       return (
                         <TableRow key={log.id}>
-                          <TableCell className="font-mono text-xs whitespace-nowrap">{log.createdAt}</TableCell>
+                          <TableCell className="text-caption font-mono whitespace-nowrap">{log.createdAt}</TableCell>
                           <TableCell>{log.actorName}</TableCell>
                           <TableCell className="capitalize">{log.module}</TableCell>
                           <TableCell>
@@ -357,7 +357,7 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
                   rows={5}
                   value={csvText}
                   onChange={(e) => setCsvText(e.target.value)}
-                  className="font-mono text-xs"
+                  className="text-caption font-mono"
                 />
                 <Button type="submit" disabled={importing}>
                   {importing ? <Loader2 className="size-4 animate-spin" /> : <Upload className="size-4" />}

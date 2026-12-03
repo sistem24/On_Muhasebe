@@ -135,7 +135,7 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
                     const checked = workDays.includes(day.code);
                     const id = `workday-${day.code}`;
                     return (
-                      <div key={day.code} className="flex items-center gap-2 text-xs">
+                      <div key={day.code} className="text-caption flex items-center gap-2">
                         <Checkbox
                           id={id}
                           checked={checked}
@@ -201,7 +201,7 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
                 required
               />
               <div className="border-border flex items-center justify-between gap-2 rounded-md border px-3">
-                <Label htmlFor="full-day-switch" className="text-xs">
+                <Label htmlFor="full-day-switch" className="text-caption">
                   Tam Gün
                 </Label>
                 <Switch id="full-day-switch" checked={isFullDay} onCheckedChange={setIsFullDay} />
@@ -224,7 +224,7 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
               <TableBody>
                 {holidays.map((h) => (
                   <TableRow key={h.id}>
-                    <TableCell className="font-mono text-xs">{h.date}</TableCell>
+                    <TableCell className="text-caption font-mono">{h.date}</TableCell>
                     <TableCell className="font-medium">{h.name}</TableCell>
                     <TableCell>
                       <StatusBadge label={h.isFullDay ? "Tam Gün" : "Yarım Gün"} tone="info" />

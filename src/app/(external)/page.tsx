@@ -35,7 +35,7 @@ export default function Home() {
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:gap-8 sm:p-6 md:p-8">
         <header className="flex items-start justify-between gap-4 sm:items-center sm:gap-6">
           <Link
-            className="inline-flex items-center gap-2 text-base font-medium tracking-tight"
+            className="text-card-title inline-flex items-center gap-2 tracking-tight"
             href="/"
             aria-label={APP_CONFIG.name}
             prefetch={false}

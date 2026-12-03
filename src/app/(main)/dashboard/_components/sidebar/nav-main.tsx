@@ -32,6 +32,7 @@ interface NavMainProps {
 
 function CollapsedIconFallback({ title }: { title: string }) {
   return (
+    // tipografi-istisna: 16px simge kutusu içindeki baş harf, simge boyutu gibi davranır
     <span className="flex size-4 shrink-0 items-center justify-center rounded-xs text-[10px] font-medium outline">
       {title.slice(0, 1)}
     </span>
@@ -172,7 +173,7 @@ function NavGridPopoverItem({
         </PopoverTrigger>
         <PopoverContent side="right" align="start" sideOffset={12} className="w-80 p-2.5">
           <div className="border-border mb-2 border-b px-1.5 pb-1.5">
-            <p className="text-foreground text-xs font-semibold">{item.title}</p>
+            <p className="text-foreground text-caption font-semibold">{item.title}</p>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             {item.subItems.map((subItem) => {
@@ -191,14 +192,12 @@ function NavGridPopoverItem({
                     active && "border-primary/30 bg-accent text-accent-foreground",
                   )}
                 >
-                  <div className="text-foreground flex items-center gap-1.5 text-xs font-medium">
+                  <div className="text-foreground text-caption flex items-center gap-1.5 font-medium">
                     {SubIcon ? <SubIcon className="text-primary size-3.5 shrink-0" /> : null}
                     <span className="truncate">{subItem.title}</span>
                   </div>
                   {subItem.description ? (
-                    <span className="text-muted-foreground line-clamp-2 text-[11px] leading-snug">
-                      {subItem.description}
-                    </span>
+                    <span className="text-muted-foreground text-caption line-clamp-2">{subItem.description}</span>
                   ) : null}
                 </Link>
               );

@@ -97,8 +97,8 @@ export default function Page() {
             <div className="flex items-start gap-3">
               <LockKeyhole aria-hidden="true" className="text-muted-foreground size-4" />
               <div>
-                <p className="text-sm font-medium">Restricted information</p>
-                <p className="text-muted-foreground mt-0.5 text-sm">
+                <p className="text-body font-medium">Restricted information</p>
+                <p className="text-muted-foreground text-body mt-0.5">
                   Visible to people administrators and authorized finance roles.
                 </p>
               </div>

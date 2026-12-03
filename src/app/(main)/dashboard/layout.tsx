@@ -101,12 +101,12 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
               />
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <div className="border-border bg-muted/40 text-foreground hidden items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium lg:flex">
+                  <div className="border-border bg-muted/40 text-foreground text-caption hidden items-center gap-1.5 rounded-md border px-2.5 py-1 font-medium lg:flex">
                     <Building2 className="text-primary size-3.5 shrink-0" />
                     <span className="max-w-44 truncate">{activeTenant.name}</span>
                   </div>
                 </TooltipTrigger>
-                <TooltipContent align="start" className="space-y-1 text-xs">
+                <TooltipContent align="start" className="text-caption space-y-1">
                   <p className="font-medium">{activeTenant.name}</p>
                   {activeTenant.phone ? (
                     <p className="flex items-center gap-1 opacity-90">
@@ -129,7 +129,7 @@ export default async function Layout({ children }: Readonly<{ children: ReactNod
         </header>
 
         {!ctx.dbReady ? (
-          <div className="border-warning/30 bg-warning/10 text-foreground flex items-center gap-2 border-b px-4 py-2 text-xs lg:px-6">
+          <div className="border-warning/30 bg-warning/10 text-foreground text-caption flex items-center gap-2 border-b px-4 py-2 lg:px-6">
             <AlertTriangle className="text-warning size-4 shrink-0" />
             <span>
               PostgreSQL bağlantısı aktif değil — şu an önizleme modundasınız. Canlı oturum ve kayıt için yerel

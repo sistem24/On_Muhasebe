@@ -39,7 +39,7 @@ export function InvoiceDetails() {
       <FieldGroup>
         <div className="grid gap-3 md:grid-cols-[1.3fr_1fr_0.7fr]">
           <Field className="gap-1">
-            <FieldLabel className="text-xs" htmlFor="reference-number">
+            <FieldLabel className="text-caption" htmlFor="reference-number">
               Fatura / Referans No
             </FieldLabel>
             <InputGroup>
@@ -55,7 +55,7 @@ export function InvoiceDetails() {
             name="invoiceType"
             render={({ field }) => (
               <Field className="gap-1">
-                <FieldLabel className="text-xs">Fatura Türü</FieldLabel>
+                <FieldLabel className="text-caption">Fatura Türü</FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -78,7 +78,7 @@ export function InvoiceDetails() {
             name="currency"
             render={({ field }) => (
               <Field className="gap-1">
-                <FieldLabel className="text-xs">Para Birimi</FieldLabel>
+                <FieldLabel className="text-caption">Para Birimi</FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="w-full">
                     <SelectValue />
@@ -104,7 +104,7 @@ export function InvoiceDetails() {
               name={dateField.name}
               render={({ field }) => (
                 <Field className="gap-1">
-                  <FieldLabel className="text-xs" htmlFor={dateField.id}>
+                  <FieldLabel className="text-caption" htmlFor={dateField.id}>
                     {dateField.label}
                   </FieldLabel>
                   <DatePicker id={dateField.id} value={field.value} onChange={field.onChange} />

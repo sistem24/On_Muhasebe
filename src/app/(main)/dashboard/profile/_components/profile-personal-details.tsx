@@ -10,7 +10,7 @@ export function PersonalDetails({ profile }: { profile: ProfileRecord }) {
     <>
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="font-heading text-base font-medium">Personal information</h2>
+          <h2 className="text-card-title">Personal information</h2>
           <Badge className="rounded-sm" variant="outline">
             <LockKeyhole data-icon="inline-start" />
             Private
@@ -19,34 +19,34 @@ export function PersonalDetails({ profile }: { profile: ProfileRecord }) {
         <dl className="grid gap-8 sm:grid-cols-2 xl:grid-cols-3 xl:gap-12">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Preferred name</dt>
-              <dd className="text-sm">{profile.preferredName}</dd>
+              <dt className="text-muted-foreground text-caption">Preferred name</dt>
+              <dd className="text-body">{profile.preferredName}</dd>
             </div>
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Date of birth</dt>
-              <dd className="text-sm">{profile.dateOfBirth}</dd>
-            </div>
-          </div>
-
-          <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Legal name</dt>
-              <dd className="text-sm">{profile.legalName}</dd>
-            </div>
-            <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Personal email</dt>
-              <dd className="text-sm">{profile.personalEmail}</dd>
+              <dt className="text-muted-foreground text-caption">Date of birth</dt>
+              <dd className="text-body">{profile.dateOfBirth}</dd>
             </div>
           </div>
 
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Pronouns</dt>
-              <dd className="text-sm">{profile.pronouns}</dd>
+              <dt className="text-muted-foreground text-caption">Legal name</dt>
+              <dd className="text-body">{profile.legalName}</dd>
             </div>
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Work phone</dt>
-              <dd className="text-sm">{profile.workPhone}</dd>
+              <dt className="text-muted-foreground text-caption">Personal email</dt>
+              <dd className="text-body">{profile.personalEmail}</dd>
+            </div>
+          </div>
+
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-col gap-1">
+              <dt className="text-muted-foreground text-caption">Pronouns</dt>
+              <dd className="text-body">{profile.pronouns}</dd>
+            </div>
+            <div className="flex flex-col gap-1">
+              <dt className="text-muted-foreground text-caption">Work phone</dt>
+              <dd className="text-body">{profile.workPhone}</dd>
             </div>
           </div>
         </dl>
@@ -56,7 +56,7 @@ export function PersonalDetails({ profile }: { profile: ProfileRecord }) {
 
       <div className="flex flex-col gap-2">
         <div className="flex items-center gap-2">
-          <h2 className="font-heading text-base font-medium">Address and emergency contact</h2>
+          <h2 className="text-card-title">Address and emergency contact</h2>
           <Badge className="rounded-sm" variant="outline">
             <LockKeyhole data-icon="inline-start" />
             Private
@@ -65,22 +65,22 @@ export function PersonalDetails({ profile }: { profile: ProfileRecord }) {
         <dl className="grid gap-8 sm:grid-cols-2 xl:grid-cols-3 xl:gap-12">
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Home address</dt>
-              <dd className="text-sm">{profile.address}</dd>
+              <dt className="text-muted-foreground text-caption">Home address</dt>
+              <dd className="text-body">{profile.address}</dd>
             </div>
           </div>
 
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Emergency contact</dt>
-              <dd className="text-sm">{profile.emergencyContact}</dd>
+              <dt className="text-muted-foreground text-caption">Emergency contact</dt>
+              <dd className="text-body">{profile.emergencyContact}</dd>
             </div>
           </div>
 
           <div className="flex flex-col gap-5">
             <div className="flex flex-col gap-1">
-              <dt className="text-muted-foreground text-xs">Emergency phone</dt>
-              <dd className="text-sm">{profile.emergencyPhone}</dd>
+              <dt className="text-muted-foreground text-caption">Emergency phone</dt>
+              <dd className="text-body">{profile.emergencyPhone}</dd>
             </div>
           </div>
         </dl>

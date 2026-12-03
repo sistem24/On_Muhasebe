@@ -133,15 +133,15 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
         </CardHeader>
         <CardContent className="grid grid-cols-1 gap-3 md:grid-cols-4">
           <div className="space-y-1">
-            <Label className="text-xs">Başlangıç Tarihi</Label>
+            <Label className="text-caption">Başlangıç Tarihi</Label>
             <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Bitiş Tarihi</Label>
+            <Label className="text-caption">Bitiş Tarihi</Label>
             <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Karşılaştırma Periyodu</Label>
+            <Label className="text-caption">Karşılaştırma Periyodu</Label>
             <Select value={compareMonths} onValueChange={setCompareMonths}>
               <SelectTrigger>
                 <SelectValue />
@@ -166,7 +166,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
           <CardHeader className="pb-2">
             <Typography variant="caption">Anlık Nakit Kasa</Typography>
             <CardTitle>
-              <MoneyText amount={data.cashBalance} tone="positive" className="text-xl" />
+              <MoneyText amount={data.cashBalance} tone="positive" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -174,7 +174,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
           <CardHeader className="pb-2">
             <Typography variant="caption">Anlık Banka Bakiyesi</Typography>
             <CardTitle>
-              <MoneyText amount={data.bankBalance} tone="positive" className="text-xl" />
+              <MoneyText amount={data.bankBalance} tone="positive" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -182,7 +182,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
           <CardHeader className="pb-2">
             <Typography variant="caption">30 Günlük Ödenecek Çek</Typography>
             <CardTitle>
-              <MoneyText amount={-data.chequesDue30Days} tone="negative" className="text-xl" />
+              <MoneyText amount={-data.chequesDue30Days} tone="negative" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -190,7 +190,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
           <CardHeader className="pb-2">
             <Typography variant="caption">Vadesi Geçen Alacak</Typography>
             <CardTitle>
-              <MoneyText amount={data.overdueReceivables} tone="default" className="text-xl" />
+              <MoneyText amount={data.overdueReceivables} tone="default" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -218,7 +218,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
             </CardHeader>
             <CardContent className="space-y-3">
               <div className="flex items-baseline gap-3">
-                <MoneyText amount={slide.metricValue} className="text-xl" />
+                <MoneyText amount={slide.metricValue} size="kpi" />
                 <Typography variant="caption">
                   Önceki Dönem: <MoneyText amount={slide.previousValue} />
                 </Typography>
@@ -271,7 +271,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
               >
                 <ChevronLeft className="size-4" />
               </Button>
-              <span className="font-mono text-xs">
+              <span className="text-caption font-mono">
                 {slideIndex + 1} / {data.slides.length}
               </span>
               <Button
@@ -299,7 +299,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
             <div className="flex flex-wrap items-baseline justify-between gap-4">
               <Typography variant="lead">{currentSlide.subtitle}</Typography>
               <div className="flex items-baseline gap-4">
-                <MoneyText amount={currentSlide.metricValue} className="text-3xl" />
+                <MoneyText amount={currentSlide.metricValue} size="hero" />
                 <Typography variant="muted">
                   Önceki: <MoneyText amount={currentSlide.previousValue} />
                 </Typography>

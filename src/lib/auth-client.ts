@@ -1,5 +1,7 @@
 import { createAuthClient } from "better-auth/react";
 
-export const authClient = createAuthClient({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
-});
+/**
+ * baseURL verilmez: tarayıcıda istekler her zaman sayfanın kendi kökenine (`/api/auth`) gider.
+ * Böylece alan adı, alt alan adı ya da geliştirme portu değişse de giriş bozulmaz.
+ */
+export const authClient = createAuthClient();

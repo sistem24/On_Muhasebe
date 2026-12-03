@@ -81,7 +81,7 @@ export function AiAssistantButton({ tenantName }: { tenantName: string }) {
       <SheetContent side="right" className="flex w-full flex-col sm:max-w-2xl">
         <SheetHeader className="border-border border-b pb-4">
           <div className="flex items-center justify-between gap-2 pr-6">
-            <SheetTitle className="flex items-center gap-2 text-base">
+            <SheetTitle className="text-card-title flex items-center gap-2">
               <Sparkles className="text-primary size-4" />
               Akıllı İşletme Asistanı
             </SheetTitle>
@@ -94,7 +94,7 @@ export function AiAssistantButton({ tenantName }: { tenantName: string }) {
 
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto py-4">
           <div className="border-border bg-muted/40 rounded-lg border p-3">
-            <div className="text-foreground flex items-center gap-2 text-xs font-medium">
+            <div className="text-foreground text-caption flex items-center gap-2 font-medium">
               <Lock className="text-primary size-3.5" />
               <span>Güvenlik ve İzolasyon Kuralı</span>
             </div>
@@ -114,7 +114,7 @@ export function AiAssistantButton({ tenantName }: { tenantName: string }) {
                   variant="outline"
                   size="sm"
                   disabled={loading}
-                  className="h-auto py-1.5 text-xs"
+                  className="text-caption h-auto py-1.5"
                   onClick={() => void runQuestion(prompt)}
                 >
                   {prompt}
@@ -124,7 +124,7 @@ export function AiAssistantButton({ tenantName }: { tenantName: string }) {
           </div>
 
           {errorMsg ? (
-            <div className="border-destructive/40 bg-destructive/10 text-destructive rounded-lg border p-3 text-xs">
+            <div className="border-destructive/40 bg-destructive/10 text-destructive text-caption rounded-lg border p-3">
               {errorMsg}
             </div>
           ) : null}
@@ -177,7 +177,7 @@ export function AiAssistantButton({ tenantName }: { tenantName: string }) {
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
             placeholder="Doğal dilde soru sorun..."
-            className="text-sm"
+            className="text-body"
             disabled={loading}
           />
           <Button type="submit" size="icon" aria-label="Sorgu gönder" disabled={loading}>

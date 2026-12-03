@@ -223,10 +223,10 @@ export function EDocumentsWorkspace({ dbReady, config, documents, pendingInvoice
                     const meta = STATUS_META[doc.status];
                     return (
                       <TableRow key={doc.id}>
-                        <TableCell className="font-mono text-xs">{doc.ettn}</TableCell>
+                        <TableCell className="text-caption font-mono">{doc.ettn}</TableCell>
                         <TableCell>{doc.kind}</TableCell>
                         <TableCell className="font-mono">{doc.documentNo}</TableCell>
-                        <TableCell className="font-mono text-xs">{doc.sentAt}</TableCell>
+                        <TableCell className="text-caption font-mono">{doc.sentAt}</TableCell>
                         <TableCell>
                           <StatusBadge label={meta.label} tone={meta.tone} />
                         </TableCell>
@@ -260,9 +260,9 @@ export function EDocumentsWorkspace({ dbReady, config, documents, pendingInvoice
                     const meta = STATUS_META[doc.status];
                     return (
                       <TableRow key={doc.id}>
-                        <TableCell className="font-mono text-xs">{doc.ettn}</TableCell>
+                        <TableCell className="text-caption font-mono">{doc.ettn}</TableCell>
                         <TableCell>{doc.kind}</TableCell>
-                        <TableCell className="font-mono text-xs">{doc.sentAt}</TableCell>
+                        <TableCell className="text-caption font-mono">{doc.sentAt}</TableCell>
                         <TableCell>
                           <StatusBadge label={meta.label} tone={meta.tone} />
                         </TableCell>

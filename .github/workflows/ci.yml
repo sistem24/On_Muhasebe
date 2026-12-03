@@ -28,5 +28,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
+      - run: npm run check:typography
       - run: npm run typecheck
       - run: npm run build

@@ -41,10 +41,11 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
             <rect y="28" width="20" height="20" rx="3" fill="currentColor" />
             <rect x="28" y="28" width="20" height="20" rx="3" fill="currentColor" />
           </svg>
+          {/* tipografi-istisna: basılı fatura kağıdı, ekran ölçeğinden bağımsız */}
           <h2 className="text-3xl tracking-widest uppercase">{INVOICE_HEADING[invoice.invoiceType] ?? "FATURA"}</h2>
         </div>
 
-        <section className="grid grid-cols-2 gap-14 text-sm leading-relaxed">
+        <section className="text-body grid grid-cols-2 gap-14 leading-relaxed">
           <div>
             <p>Referans: {invoice.referenceNumber}</p>
             <p>Düzenleme: {invoice.issuedDate}</p>
@@ -57,7 +58,7 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
           </div>
         </section>
 
-        <section className="grid grid-cols-2 gap-14 text-sm leading-relaxed">
+        <section className="text-body grid grid-cols-2 gap-14 leading-relaxed">
           <div>
             <p className="mb-3 font-semibold uppercase">Düzenleyen</p>
             <p>{invoice.from.name}</p>
@@ -78,7 +79,7 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
       </header>
 
       <div className="flex flex-col gap-5">
-        <section className="text-sm">
+        <section className="text-body">
           <div className="grid grid-cols-[1fr_74px_116px_116px] bg-stone-200 px-3 py-3 font-semibold uppercase">
             <span>Açıklama</span>
             <span className="text-right">Adet</span>
@@ -98,8 +99,8 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
           ))}
         </section>
 
-        <div className="grid grid-cols-2 gap-14 text-sm leading-relaxed">
-          <div className="text-xs text-neutral-600">
+        <div className="text-body grid grid-cols-2 gap-14 leading-relaxed">
+          <div className="text-caption text-neutral-600">
             {invoice.notes ? (
               <>
                 <p className="font-semibold uppercase">Not</p>
@@ -134,7 +135,7 @@ export function InvoicePaper({ invoice }: { invoice: InvoiceFormValues }) {
         </div>
       </div>
 
-      <footer className="absolute right-12.25 bottom-11 left-12.25 grid grid-cols-2 gap-14 text-sm leading-relaxed text-neutral-500">
+      <footer className="text-body absolute right-12.25 bottom-11 left-12.25 grid grid-cols-2 gap-14 leading-relaxed text-neutral-500">
         <div>
           {invoice.from.email ? <p>{invoice.from.email}</p> : null}
           {invoice.from.phone ? <p>{invoice.from.phone}</p> : null}

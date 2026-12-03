@@ -13,7 +13,7 @@ export function InvoiceAdjustments() {
 
   return (
     <section className="flex flex-col gap-4">
-      <h2 className="font-medium tracking-tight">Vergi ve İskonto</h2>
+      <h2 className="text-card-title">Vergi ve İskonto</h2>
 
       <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
         <Controller
@@ -21,7 +21,7 @@ export function InvoiceAdjustments() {
           name="taxId"
           render={({ field }) => (
             <Field className="gap-1">
-              <FieldLabel className="text-xs">KDV Oranı</FieldLabel>
+              <FieldLabel className="text-caption">KDV Oranı</FieldLabel>
               <Select value={field.value} onValueChange={field.onChange}>
                 <SelectTrigger className="h-10 w-full">
                   <SelectValue placeholder="KDV seçin" />
@@ -46,7 +46,7 @@ export function InvoiceAdjustments() {
             name="discountType"
             render={({ field }) => (
               <Field className="gap-1">
-                <FieldLabel className="text-xs">İskonto</FieldLabel>
+                <FieldLabel className="text-caption">İskonto</FieldLabel>
                 <Select value={field.value} onValueChange={field.onChange}>
                   <SelectTrigger className="h-10 w-full">
                     <SelectValue placeholder="İskonto türü" />
@@ -62,7 +62,7 @@ export function InvoiceAdjustments() {
             )}
           />
           <Field className="gap-1">
-            <FieldLabel className="text-xs opacity-0">Değer</FieldLabel>
+            <FieldLabel className="text-caption opacity-0">Değer</FieldLabel>
             <InputGroup>
               <InputGroupInput
                 type="number"

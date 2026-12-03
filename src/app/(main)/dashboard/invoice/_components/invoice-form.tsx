@@ -55,7 +55,7 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
           <FieldGroup>
             {bankAccounts.length > 0 ? (
               <Field className="gap-1">
-                <FieldLabel className="text-xs">Kayıtlı Banka Hesabından Doldur</FieldLabel>
+                <FieldLabel className="text-caption">Kayıtlı Banka Hesabından Doldur</FieldLabel>
                 <Select
                   onValueChange={(bankId) => {
                     const bank = bankAccounts.find((b) => b.id === bankId);
@@ -85,14 +85,14 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
 
             <div className="grid gap-4 md:grid-cols-2">
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="payment-account-name">
+                <FieldLabel className="text-caption" htmlFor="payment-account-name">
                   Ödeme / Banka Hesabı Adı
                 </FieldLabel>
                 <Input id="payment-account-name" {...register("from.paymentAccountName")} />
               </Field>
 
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="payment-iban">
+                <FieldLabel className="text-caption" htmlFor="payment-iban">
                   IBAN / Hesap No
                 </FieldLabel>
                 <Input id="payment-iban" {...register("from.routingNumber")} />
@@ -100,7 +100,7 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
             </div>
 
             <Field className="gap-1">
-              <FieldLabel className="text-xs" htmlFor="invoice-notes">
+              <FieldLabel className="text-caption" htmlFor="invoice-notes">
                 Fatura / Ödeme Notu
               </FieldLabel>
               <Textarea
@@ -117,13 +117,13 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
           <FieldGroup>
             <div className="grid gap-4 md:grid-cols-2">
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-name">
+                <FieldLabel className="text-caption" htmlFor="from-name">
                   İşletme Unvanı
                 </FieldLabel>
                 <Input id="from-name" {...register("from.name")} />
               </Field>
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-tax">
+                <FieldLabel className="text-caption" htmlFor="from-tax">
                   Vergi Dairesi / VKN
                 </FieldLabel>
                 <Input id="from-tax" {...register("from.taxId")} />
@@ -132,13 +132,13 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
 
             <div className="grid gap-4 md:grid-cols-2">
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-addr-1">
+                <FieldLabel className="text-caption" htmlFor="from-addr-1">
                   Adres Satırı 1
                 </FieldLabel>
                 <Input id="from-addr-1" {...register("from.addressLines.0")} />
               </Field>
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-addr-2">
+                <FieldLabel className="text-caption" htmlFor="from-addr-2">
                   Adres Satırı 2 (İlçe / İl)
                 </FieldLabel>
                 <Input id="from-addr-2" {...register("from.addressLines.1")} />
@@ -147,13 +147,13 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
 
             <div className="grid gap-4 md:grid-cols-2">
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-email">
+                <FieldLabel className="text-caption" htmlFor="from-email">
                   E-Posta
                 </FieldLabel>
                 <Input id="from-email" {...register("from.email")} />
               </Field>
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-phone">
+                <FieldLabel className="text-caption" htmlFor="from-phone">
                   Telefon
                 </FieldLabel>
                 <Input id="from-phone" {...register("from.phone")} />
@@ -162,13 +162,13 @@ export function InvoiceForm({ dbReady, clients, products, bankAccounts, onClient
 
             <div className="grid gap-4 md:grid-cols-2">
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-website">
+                <FieldLabel className="text-caption" htmlFor="from-website">
                   Web Sitesi
                 </FieldLabel>
                 <Input id="from-website" {...register("from.website")} />
               </Field>
               <Field className="gap-1">
-                <FieldLabel className="text-xs" htmlFor="from-issuer">
+                <FieldLabel className="text-caption" htmlFor="from-issuer">
                   Düzenleyen Yetkili
                 </FieldLabel>
                 <Input id="from-issuer" {...register("from.issuerName")} />

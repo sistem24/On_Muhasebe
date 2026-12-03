@@ -82,7 +82,7 @@ export function InvoicePreview({ invoice }: { invoice: InvoiceFormValues }) {
       <PrintInvoice invoice={invoice} />
       <div className="bg-card flex flex-col rounded-xl border">
         <div className="flex items-center justify-between px-4 py-4">
-          <h2 className="text-lg font-medium">Önizleme</h2>
+          <h2 className="text-section-title">Önizleme</h2>
           <ButtonGroup>
             <Button type="button" variant="outline" onClick={handlePrint}>
               <Printer data-icon="inline-start" />
@@ -101,10 +101,10 @@ export function InvoicePreview({ invoice }: { invoice: InvoiceFormValues }) {
 
         <div
           ref={previewBodyRef}
-          className="@container/preview relative min-h-[calc(100svh-15rem)] flex-1 rounded-b-xl bg-stone-200 p-4 dark:bg-stone-800"
+          className="bg-muted @container/preview relative min-h-[calc(100svh-15rem)] flex-1 rounded-b-xl p-4"
         >
           {paperLayout === null ? (
-            <div className="text-muted-foreground absolute inset-0 grid place-items-center text-sm">
+            <div className="text-muted-foreground text-body absolute inset-0 grid place-items-center">
               Önizleme Yükleniyor
             </div>
           ) : null}

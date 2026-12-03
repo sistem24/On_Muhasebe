@@ -59,7 +59,7 @@ export function InvoiceItems({ products }: { products: InvoiceProductOption[] })
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-medium tracking-tight">Fatura Kalemleri</h2>
+        <h2 className="text-card-title">Fatura Kalemleri</h2>
         <Button type="button" variant="ghost" size="sm" onClick={handleAddItem}>
           <Plus data-icon="inline-start" />
           Kalem Ekle
@@ -67,7 +67,7 @@ export function InvoiceItems({ products }: { products: InvoiceProductOption[] })
       </div>
 
       <div className="flex flex-col gap-2">
-        <div className="text-muted-foreground hidden items-center gap-2 px-1 text-xs font-medium md:grid md:grid-cols-[24px_minmax(0,1fr)_68px_110px_108px_32px]">
+        <div className="text-muted-foreground text-caption hidden items-center gap-2 px-1 font-medium md:grid md:grid-cols-[24px_minmax(0,1fr)_68px_110px_108px_32px]">
           <span />
           <span>Açıklama / Stok</span>
           <span className="px-2">Adet</span>
@@ -157,7 +157,7 @@ function SortableInvoiceItemRow({
 
       <InputGroup className="min-w-0 max-md:col-span-3">
         <InputGroupInput
-          className="text-sm"
+          className="text-body"
           placeholder="Ürün veya hizmet açıklaması"
           aria-label={`Kalem ${index + 1} açıklama`}
           {...register(`items.${index}.description` as const)}
@@ -170,13 +170,13 @@ function SortableInvoiceItemRow({
               </InputGroupButton>
             </PopoverTrigger>
             <PopoverContent align="end" className="w-72 p-2">
-              <div className="text-muted-foreground mb-1.5 px-2 text-xs font-medium">Stok / Hizmet Kartları</div>
+              <div className="text-muted-foreground text-caption mb-1.5 px-2 font-medium">Stok / Hizmet Kartları</div>
               <div className="max-h-56 space-y-1 overflow-y-auto">
                 {products.map((prod) => (
                   <button
                     key={prod.id}
                     type="button"
-                    className="hover:bg-accent flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left text-xs transition-colors"
+                    className="hover:bg-accent text-caption flex w-full items-center justify-between rounded-md px-2 py-1.5 text-left transition-colors"
                     onClick={() => {
                       setValue(`items.${index}.productId`, prod.id, { shouldDirty: true });
                       setValue(`items.${index}.description`, prod.name, { shouldDirty: true });
@@ -196,7 +196,9 @@ function SortableInvoiceItemRow({
                   </button>
                 ))}
                 {products.length === 0 ? (
-                  <div className="text-muted-foreground px-2 py-3 text-center text-xs">Kayıtlı ürün bulunamadı.</div>
+                  <div className="text-muted-foreground text-caption px-2 py-3 text-center">
+                    Kayıtlı ürün bulunamadı.
+                  </div>
                 ) : null}
               </div>
             </PopoverContent>
@@ -208,7 +210,7 @@ function SortableInvoiceItemRow({
         type="number"
         min="0.01"
         step="any"
-        className="text-sm tabular-nums max-md:col-start-2 max-md:row-start-2"
+        className="text-body tabular-nums max-md:col-start-2 max-md:row-start-2"
         aria-label={`Kalem ${index + 1} adet`}
         {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
       />
@@ -216,11 +218,11 @@ function SortableInvoiceItemRow({
         type="number"
         min="0"
         step="0.01"
-        className="text-sm tabular-nums max-md:col-start-3 max-md:row-start-2"
+        className="text-body tabular-nums max-md:col-start-3 max-md:row-start-2"
         aria-label={`Kalem ${index + 1} birim fiyat`}
         {...register(`items.${index}.unitPrice` as const, { valueAsNumber: true })}
       />
-      <div className="min-w-0 text-right text-sm font-medium tabular-nums max-md:col-span-3 max-md:col-start-2 max-md:row-start-3 max-md:flex max-md:items-center max-md:justify-between max-md:text-left">
+      <div className="text-body min-w-0 text-right font-medium tabular-nums max-md:col-span-3 max-md:col-start-2 max-md:row-start-3 max-md:flex max-md:items-center max-md:justify-between max-md:text-left">
         <span className="text-muted-foreground hidden max-md:inline">Satır toplamı</span>
         <span className="truncate">{formatInvoiceMoney(getLineAmount(item), currency)}</span>
       </div>

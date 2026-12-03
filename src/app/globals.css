@@ -60,6 +60,42 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --font-heading: var(--font-sans);
   --font-sans: var(--font-sans);
+
+  /* ---- Tipografi rolleri (Landing, Tenant ve Admin için TEK kaynak) ----
+   * Her rol boyut + satır yüksekliği + ağırlık + harf aralığını birlikte uygular.
+   * Boyutlar --fs-* değişkenlerinden gelir; kullanıcı yazı ölçeği (sm/md/lg) bunları değiştirir.
+   * Renk adlarıyla çakışmasın diye rol adları renk adlarından farklıdır (muted, card... renk; caption, card-title... boyut). */
+  --text-display: var(--fs-display);
+  --text-display--line-height: 1.1;
+  --text-display--font-weight: 600;
+  --text-display--letter-spacing: -0.025em;
+  --text-lead: var(--fs-lead);
+  --text-lead--line-height: 1.6;
+  --text-page-title: var(--fs-page-title);
+  --text-page-title--line-height: 1.2;
+  --text-page-title--font-weight: 400;
+  --text-page-title--letter-spacing: -0.025em;
+  --text-section-title: var(--fs-section-title);
+  --text-section-title--line-height: 1.4;
+  --text-section-title--font-weight: 600;
+  --text-section-title--letter-spacing: -0.012em;
+  --text-card-title: var(--fs-card-title);
+  --text-card-title--line-height: 1.375;
+  --text-card-title--font-weight: 500;
+  --text-kpi: var(--fs-kpi);
+  --text-kpi--line-height: 1.15;
+  --text-kpi--font-weight: 600;
+  --text-kpi--letter-spacing: -0.015em;
+  --text-body: var(--fs-body);
+  --text-body--line-height: 1.4286;
+  --text-table: var(--fs-table);
+  --text-table--line-height: 1.4;
+  --text-caption: var(--fs-caption);
+  --text-caption--line-height: 1.3333;
+  --text-overline: var(--fs-overline);
+  --text-overline--line-height: 1.3;
+  --text-overline--font-weight: 600;
+  --text-overline--letter-spacing: 0.05em;
 }
 
 /* Default theme styles (used when no data-theme-preset is set or when 'default' is selected).
@@ -106,16 +142,17 @@ These serve as the fallback; there is no separate default.css file. */
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
 
-  /* typography & density defaults */
-  --fs-display: clamp(2rem, 3.6vw, 3rem);
-  --fs-lead: 1.125rem;
-  --fs-page-title: 1.5rem;
-  --fs-subtitle: 0.875rem;
-  --fs-section-title: 1.125rem;
-  --fs-card-title: 1rem;
-  --fs-body: 0.875rem;
-  --fs-table: 0.8125rem;
-  --fs-caption: 0.75rem;
+  /* typography & density defaults (şablona sadık ölçek: Studio Admin) */
+  --fs-display: clamp(2rem, 3.6vw, 3rem); /* 32–48px, yalnız Landing */
+  --fs-lead: 1.125rem; /* 18px, yalnız Landing */
+  --fs-page-title: 1.875rem; /* 30px, sayfanın tek h1'i */
+  --fs-section-title: 1.125rem; /* 18px */
+  --fs-card-title: 1rem; /* 16px */
+  --fs-kpi: 1.5rem; /* 24px, metrik rakamı */
+  --fs-body: 0.875rem; /* 14px */
+  --fs-table: 0.8125rem; /* 13px */
+  --fs-caption: 0.75rem; /* 12px, serbest metnin en küçüğü */
+  --fs-overline: 0.6875rem; /* 11px, yalnız BÜYÜK HARF etiket */
   --table-cell-px: 0.75rem;
   --table-cell-py: 0.5rem;
   --card-padding: 1.25rem;
@@ -166,7 +203,7 @@ These serve as the fallback; there is no separate default.css file. */
   }
 
   body {
-    @apply bg-background text-foreground;
+    @apply bg-background text-foreground text-body;
     font-family: var(--font-sans), system-ui, sans-serif;
   }
   html {
@@ -270,23 +307,25 @@ These serve as the fallback; there is no separate default.css file. */
   }
 
   html[data-font-scale="sm"] {
-    --fs-page-title: 1.25rem;
-    --fs-subtitle: 0.8125rem;
+    --fs-page-title: 1.5rem;
     --fs-section-title: 1rem;
-    --fs-card-title: 0.875rem;
+    --fs-card-title: 0.9375rem;
+    --fs-kpi: 1.25rem;
     --fs-body: 0.8125rem;
     --fs-table: 0.75rem;
     --fs-caption: 0.6875rem;
+    --fs-overline: 0.625rem;
   }
 
   html[data-font-scale="lg"] {
-    --fs-page-title: 1.75rem;
-    --fs-subtitle: 1rem;
+    --fs-page-title: 2.125rem;
     --fs-section-title: 1.25rem;
     --fs-card-title: 1.125rem;
+    --fs-kpi: 1.75rem;
     --fs-body: 0.9375rem;
     --fs-table: 0.875rem;
     --fs-caption: 0.8125rem;
+    --fs-overline: 0.75rem;
   }
 
   html[data-density="compact"] {

@@ -41,7 +41,8 @@
       "!dist",
       "!out",
       "!src/components/ui",
-      "!src/components/calendar"
+      "!src/components/calendar",
+      "!scripts/tipografi-denetim.mjs"
     ]
   },
   "formatter": {

@@ -6,6 +6,7 @@ export function createAppIcon(size: number) {
   const logoSize = size * 0.72;
 
   return new ImageResponse(
+    // tipografi-istisna: favicon PNG üretimi (next/og), CSS token'ları burada kullanılamaz
     <div
       style={{
         display: "flex",

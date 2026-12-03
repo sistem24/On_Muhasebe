@@ -364,7 +364,7 @@ export function FinanceWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Toplam Nakit (TRY)</Typography>
             <CardTitle className="flex items-center justify-between">
-              <MoneyText amount={totalCashTry} className="text-lg" />
+              <MoneyText amount={totalCashTry} size="kpi" />
               <Wallet className="text-primary size-4" />
             </CardTitle>
           </CardHeader>
@@ -373,7 +373,7 @@ export function FinanceWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Toplam Banka (TRY)</Typography>
             <CardTitle className="flex items-center justify-between">
-              <MoneyText amount={totalBankTry} className="text-lg" />
+              <MoneyText amount={totalBankTry} size="kpi" />
               <Building className="text-primary size-4" />
             </CardTitle>
           </CardHeader>
@@ -382,7 +382,7 @@ export function FinanceWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Portföydeki Çekler</Typography>
             <CardTitle className="flex items-center justify-between">
-              <MoneyText amount={portfolioChequesTry} className="text-lg" />
+              <MoneyText amount={portfolioChequesTry} size="kpi" />
               <CreditCard className="text-primary size-4" />
             </CardTitle>
           </CardHeader>
@@ -391,7 +391,7 @@ export function FinanceWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Toplam Giderler</Typography>
             <CardTitle className="flex items-center justify-between">
-              <MoneyText amount={-totalExpenseTry} tone="negative" className="text-lg" />
+              <MoneyText amount={-totalExpenseTry} tone="negative" size="kpi" />
               <Coins className="text-destructive size-4" />
             </CardTitle>
           </CardHeader>
@@ -487,7 +487,9 @@ export function FinanceWorkspace({
                     <TableRow key={bank.id}>
                       <TableCell>
                         <div className="font-medium">{bank.bankName}</div>
-                        {bank.iban ? <div className="text-muted-foreground font-mono text-xs">{bank.iban}</div> : null}
+                        {bank.iban ? (
+                          <div className="text-muted-foreground text-caption font-mono">{bank.iban}</div>
+                        ) : null}
                       </TableCell>
                       <TableCell>{bank.currency}</TableCell>
                       <TableCell className="text-right">
@@ -707,7 +709,7 @@ export function FinanceWorkspace({
                 <TableBody>
                   {transactions.map((tx) => (
                     <TableRow key={tx.id} className={tx.isReversed ? "opacity-55" : undefined}>
-                      <TableCell className="font-mono text-xs whitespace-nowrap">{tx.transactionDate}</TableCell>
+                      <TableCell className="text-caption font-mono whitespace-nowrap">{tx.transactionDate}</TableCell>
                       <TableCell>
                         <StatusBadge
                           label={
@@ -820,7 +822,7 @@ export function FinanceWorkspace({
                         <TableCell>{ch.direction === "PORTFOLIO" ? "Portföy" : "Verilen"}</TableCell>
                         <TableCell>{ch.bankName}</TableCell>
                         <TableCell>{ch.counterpartyName ?? "—"}</TableCell>
-                        <TableCell className="font-mono text-xs">{ch.dueDate}</TableCell>
+                        <TableCell className="text-caption font-mono">{ch.dueDate}</TableCell>
                         <TableCell className="text-right">
                           <MoneyText amount={ch.amount} currency={ch.currency} />
                         </TableCell>
@@ -836,12 +838,12 @@ export function FinanceWorkspace({
                               });
                             }}
                           >
-                            <SelectTrigger size="sm" className="w-40 text-xs">
+                            <SelectTrigger size="sm" className="text-caption w-40">
                               <StatusBadge label={meta.label} tone={meta.tone} />
                             </SelectTrigger>
                             <SelectContent>
                               {(Object.keys(CHEQUE_STATUS_META) as ChequeStatus[]).map((st) => (
-                                <SelectItem key={st} value={st} className="text-xs">
+                                <SelectItem key={st} value={st} className="text-caption">
                                   {CHEQUE_STATUS_META[st].label}
                                 </SelectItem>
                               ))}
@@ -957,7 +959,7 @@ export function FinanceWorkspace({
                 <TableBody>
                   {expenses.map((exp) => (
                     <TableRow key={exp.id}>
-                      <TableCell className="font-mono text-xs">{exp.expenseDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{exp.expenseDate}</TableCell>
                       <TableCell>
                         <StatusBadge label={exp.categoryName} tone="muted" />
                       </TableCell>
@@ -996,7 +998,7 @@ export function FinanceWorkspace({
                 <TableBody>
                   {rates.map((rate) => (
                     <TableRow key={rate.id}>
-                      <TableCell className="font-mono text-xs">{rate.effectiveDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{rate.effectiveDate}</TableCell>
                       <TableCell className="font-semibold">{rate.currencyCode}</TableCell>
                       <TableCell>
                         <StatusBadge label={rate.source} tone={rate.source === "TCMB" ? "info" : "muted"} />

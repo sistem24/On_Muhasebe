@@ -8,15 +8,15 @@ export function ProfileStatusSidebar({ profile }: { profile: ProfileRecord }) {
   return (
     <aside>
       <div className="flex flex-col gap-4">
-        <h2 className="font-heading text-sm font-medium">Record status</h2>
+        <h2 className="text-card-title">Record status</h2>
         <div className="flex items-start gap-2">
           <CircleCheck aria-hidden="true" className="text-muted-foreground mt-0.5 size-4" />
           <div>
-            <p className="text-sm font-medium">Active contractor</p>
-            <p className="text-muted-foreground text-xs">Contract and access active</p>
+            <p className="text-body font-medium">Active contractor</p>
+            <p className="text-muted-foreground text-caption">Contract and access active</p>
           </div>
         </div>
-        <p className="text-muted-foreground text-xs">
+        <p className="text-muted-foreground text-caption">
           Updated {profile.updatedAt} by {profile.updatedBy}
         </p>
       </div>
@@ -24,21 +24,21 @@ export function ProfileStatusSidebar({ profile }: { profile: ProfileRecord }) {
       <Separator className="my-4" />
 
       <div className="flex flex-col gap-3">
-        <h2 className="font-heading text-sm font-medium">Upcoming events</h2>
+        <h2 className="text-card-title">Upcoming events</h2>
         <div className="flex flex-col">
           <div className="flex gap-3 py-2.5">
             <CalendarDays aria-hidden="true" className="text-muted-foreground mt-0.5 size-4" />
             <div>
-              <p className="text-sm font-medium">Time off</p>
-              <p className="text-muted-foreground text-xs">{profile.nextLeave}</p>
+              <p className="text-body font-medium">Time off</p>
+              <p className="text-muted-foreground text-caption">{profile.nextLeave}</p>
             </div>
           </div>
           <Separator />
           <div className="flex gap-3 py-2.5">
             <Clock3 aria-hidden="true" className="text-muted-foreground mt-0.5 size-4" />
             <div>
-              <p className="text-sm font-medium">Last working day</p>
-              <p className="text-muted-foreground text-xs">{profile.lastWorkingDay}</p>
+              <p className="text-body font-medium">Last working day</p>
+              <p className="text-muted-foreground text-caption">{profile.lastWorkingDay}</p>
             </div>
           </div>
         </div>

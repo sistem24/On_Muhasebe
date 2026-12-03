@@ -109,12 +109,12 @@ export function TenantUsersView({ users, roles, currentUserId, dbReady }: Tenant
                       disabled={isPending || roles.length === 0}
                       onValueChange={(value) => handleRoleChange(user.id, value)}
                     >
-                      <SelectTrigger size="sm" className="w-48 text-xs">
+                      <SelectTrigger size="sm" className="text-caption w-48">
                         <SelectValue placeholder={user.roleName} />
                       </SelectTrigger>
                       <SelectContent>
                         {roles.map((role) => (
-                          <SelectItem key={role.id} value={role.id} className="text-xs">
+                          <SelectItem key={role.id} value={role.id} className="text-caption">
                             {role.name}
                           </SelectItem>
                         ))}
@@ -124,7 +124,7 @@ export function TenantUsersView({ users, roles, currentUserId, dbReady }: Tenant
                   <TableCell>
                     <StatusBadge label={user.isActive ? "Aktif" : "Pasif"} tone={user.isActive ? "success" : "muted"} />
                   </TableCell>
-                  <TableCell className="font-mono text-xs whitespace-nowrap">{user.createdAt}</TableCell>
+                  <TableCell className="text-caption font-mono whitespace-nowrap">{user.createdAt}</TableCell>
                   <TableCell className="text-right">
                     <Switch
                       checked={user.isActive}

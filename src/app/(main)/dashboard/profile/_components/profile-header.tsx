@@ -26,7 +26,7 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
           <span className="sr-only">Profile 92% complete</span>
           <svg aria-hidden="true" className="col-start-1 row-start-1 size-full -rotate-90" viewBox="0 0 100 100">
             <circle
-              className="fill-none stroke-green-500 dark:stroke-green-600"
+              className="stroke-success fill-none"
               cx="50"
               cy="50"
               pathLength="100"
@@ -44,21 +44,16 @@ export function ProfileHeader({ profile }: ProfileHeaderProps) {
 
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-col gap-0.5">
-            <h1 className="font-heading truncate text-xl leading-6 font-semibold tracking-tight sm:text-2xl sm:leading-7">
-              {profile.name}
-            </h1>
-            <p className="text-muted-foreground truncate text-sm leading-5">
+            <h1 className="text-page-title truncate">{profile.name}</h1>
+            <p className="text-muted-foreground text-body truncate">
               {profile.workEmail} · {profile.jobTitle}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Badge
-              className="rounded-sm border-amber-600/20 bg-amber-500/10 text-amber-700 dark:text-amber-300"
-              variant="secondary"
-            >
+            <Badge className="border-warning/30 bg-warning/10 text-warning rounded-sm" variant="secondary">
               92% Complete
             </Badge>
-            <Badge className="rounded-sm bg-green-600 text-white" variant="default">
+            <Badge className="bg-success text-success-foreground rounded-sm" variant="default">
               <BadgeCheck data-icon="inline-start" />
               Verified
             </Badge>

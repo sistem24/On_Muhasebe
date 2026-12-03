@@ -266,19 +266,19 @@ export function AssetsWorkspace({
                     required
                   />
                   <div className="space-y-1">
-                    <Label className="text-xs">Güncel KM</Label>
+                    <Label className="text-caption">Güncel KM</Label>
                     <Input type="number" value={currentKm} onChange={(e) => setCurrentKm(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Trafik Sigortası Bitiş</Label>
+                    <Label className="text-caption">Trafik Sigortası Bitiş</Label>
                     <Input type="date" value={trafficDue} onChange={(e) => setTrafficDue(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Kasko Bitiş</Label>
+                    <Label className="text-caption">Kasko Bitiş</Label>
                     <Input type="date" value={kaskoDue} onChange={(e) => setKaskoDue(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs">Muayene Bitiş</Label>
+                    <Label className="text-caption">Muayene Bitiş</Label>
                     <Input type="date" value={inspectionDue} onChange={(e) => setInspectionDue(e.target.value)} />
                   </div>
                   <Button type="submit" disabled={isPending} className="sm:col-span-2">
@@ -363,9 +363,9 @@ export function AssetsWorkspace({
                       <TableCell className="text-right font-mono tabular-nums">
                         {v.currentKm.toLocaleString("tr-TR")}
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{v.trafficInsuranceDue ?? "—"}</TableCell>
-                      <TableCell className="font-mono text-xs">{v.kaskoDue ?? "—"}</TableCell>
-                      <TableCell className="font-mono text-xs">{v.inspectionDue ?? "—"}</TableCell>
+                      <TableCell className="text-caption font-mono">{v.trafficInsuranceDue ?? "—"}</TableCell>
+                      <TableCell className="text-caption font-mono">{v.kaskoDue ?? "—"}</TableCell>
+                      <TableCell className="text-caption font-mono">{v.inspectionDue ?? "—"}</TableCell>
                       <TableCell>
                         {v.upcomingAlerts.length > 0 ? (
                           <StatusBadge label={v.upcomingAlerts.join(", ")} tone="warning" />
@@ -399,7 +399,7 @@ export function AssetsWorkspace({
                 <TableBody>
                   {maintenances.map((m) => (
                     <TableRow key={m.id}>
-                      <TableCell className="font-mono text-xs">{m.maintenanceDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{m.maintenanceDate}</TableCell>
                       <TableCell className="font-mono font-medium">{m.plate}</TableCell>
                       <TableCell>{m.serviceProvider ?? "—"}</TableCell>
                       <TableCell>{m.description ?? "—"}</TableCell>
@@ -539,7 +539,7 @@ export function AssetsWorkspace({
                     const meta = ASSET_STATUS_META[a.status];
                     return (
                       <TableRow key={a.id}>
-                        <TableCell className="font-mono text-xs">{a.code}</TableCell>
+                        <TableCell className="text-caption font-mono">{a.code}</TableCell>
                         <TableCell className="font-medium">{a.name}</TableCell>
                         <TableCell>{a.category ?? "—"}</TableCell>
                         <TableCell>{a.currentHolder ?? "Depoda"}</TableCell>
@@ -575,7 +575,7 @@ export function AssetsWorkspace({
                 <TableBody>
                   {assignmentLogs.map((log) => (
                     <TableRow key={log.id}>
-                      <TableCell className="font-mono text-xs">{log.actionDate}</TableCell>
+                      <TableCell className="text-caption font-mono">{log.actionDate}</TableCell>
                       <TableCell className="font-medium">
                         {log.assetCode} — {log.assetName}
                       </TableCell>
@@ -583,7 +583,7 @@ export function AssetsWorkspace({
                         <StatusBadge label={log.action} tone="info" />
                       </TableCell>
                       <TableCell>{log.employeeName ?? "Depo"}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs">{log.notes ?? "—"}</TableCell>
+                      <TableCell className="text-muted-foreground text-caption">{log.notes ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -610,9 +610,9 @@ export function AssetsWorkspace({
                 <TableBody>
                   {scrappedAssets.map((a) => (
                     <TableRow key={a.id}>
-                      <TableCell className="font-mono text-xs">{a.code}</TableCell>
+                      <TableCell className="text-caption font-mono">{a.code}</TableCell>
                       <TableCell>{a.name}</TableCell>
-                      <TableCell className="font-mono text-xs">{a.serialNumber ?? "—"}</TableCell>
+                      <TableCell className="text-caption font-mono">{a.serialNumber ?? "—"}</TableCell>
                       <TableCell className="text-right">
                         <MoneyText amount={a.purchasePrice} />
                       </TableCell>

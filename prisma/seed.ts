@@ -1,6 +1,7 @@
 import "dotenv/config";
 
 import { PrismaPg } from "@prisma/adapter-pg";
+import { hashPassword } from "better-auth/crypto";
 
 import { PrismaClient, ThemePreset } from "../src/generated/prisma/client";
 
@@ -129,7 +130,34 @@ async function seedDemoTenant() {
     });
   }
 
-  console.log("✅ Demo firma hazır:", tenant.name);
+  // Yalnızca geliştirme: demo firma yöneticisi (görsel kontrol ve uçtan uca testler için).
+  // Production'da seedDemoTenant hiç çalışmaz; bu değerler gerçek bir hesaba ait değildir.
+  const demoEmail = process.env.SEED_DEMO_EMAIL ?? "demo@onmuhasebe.test";
+  const demoPassword = process.env.SEED_DEMO_PASSWORD ?? "Demo12345!";
+  const demoUser = await prisma.user.upsert({
+    where: { email: demoEmail },
+    update: { tenantId: tenant.id, roleId: adminRole.id, isActive: true },
+    create: {
+      name: "Demo Yönetici",
+      email: demoEmail,
+      emailVerified: true,
+      tenantId: tenant.id,
+      roleId: adminRole.id,
+    },
+  });
+  const credential = await prisma.account.findFirst({ where: { userId: demoUser.id, providerId: "credential" } });
+  if (!credential) {
+    await prisma.account.create({
+      data: {
+        userId: demoUser.id,
+        accountId: demoUser.id,
+        providerId: "credential",
+        password: await hashPassword(demoPassword),
+      },
+    });
+  }
+
+  console.log("✅ Demo firma hazır:", tenant.name, "— yönetici:", demoEmail);
 }
 
 async function main() {

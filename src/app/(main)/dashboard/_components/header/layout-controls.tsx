@@ -99,20 +99,20 @@ export function LayoutControls() {
       <PopoverContent align="end" className="w-80">
         <div className="flex flex-col gap-4">
           <div className="space-y-1">
-            <h4 className="text-sm leading-none font-medium">Görünüm ve Tema</h4>
-            <p className="text-muted-foreground text-xs">Tema, yazı boyutu ve tablo yoğunluğunu özelleştirin.</p>
+            <h4 className="text-body leading-none font-medium">Görünüm ve Tema</h4>
+            <p className="text-muted-foreground text-caption">Tema, yazı boyutu ve tablo yoğunluğunu özelleştirin.</p>
           </div>
-          <div className="space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1 **:data-[slot=toggle-group-item]:text-xs">
+          <div className="**:data-[slot=toggle-group-item]:text-caption space-y-3 **:data-[slot=toggle-group]:w-full **:data-[slot=toggle-group-item]:flex-1">
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Tema</Label>
+              <Label className="text-caption font-medium">Tema</Label>
               <Select value={themePreset} onValueChange={onThemePresetChange}>
-                <SelectTrigger size="sm" className="w-full text-xs">
+                <SelectTrigger size="sm" className="text-caption w-full">
                   <SelectValue placeholder="Tema seçin" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     {THEME_PRESET_OPTIONS.map((preset) => (
-                      <SelectItem key={preset.value} className="text-xs" value={preset.value}>
+                      <SelectItem key={preset.value} className="text-caption" value={preset.value}>
                         <span
                           className="size-2.5 rounded-full"
                           style={{
@@ -128,15 +128,15 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Yazı Tipi</Label>
+              <Label className="text-caption font-medium">Yazı Tipi</Label>
               <Select value={font} onValueChange={onFontChange}>
-                <SelectTrigger size="sm" className="w-full text-xs">
+                <SelectTrigger size="sm" className="text-caption w-full">
                   <SelectValue placeholder="Yazı tipi seçin" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     {fontOptions.map((item) => (
-                      <SelectItem key={item.key} className="text-xs" value={item.key}>
+                      <SelectItem key={item.key} className="text-caption" value={item.key}>
                         {item.label}
                       </SelectItem>
                     ))}
@@ -146,7 +146,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Yazı Boyutu</Label>
+              <Label className="text-caption font-medium">Yazı Boyutu</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -168,7 +168,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Tablo Yoğunluğu</Label>
+              <Label className="text-caption font-medium">Tablo Yoğunluğu</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -187,7 +187,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Renk Modu</Label>
+              <Label className="text-caption font-medium">Renk Modu</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -209,7 +209,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Sayfa Genişliği</Label>
+              <Label className="text-caption font-medium">Sayfa Genişliği</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -228,7 +228,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Üst Bar</Label>
+              <Label className="text-caption font-medium">Üst Bar</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -247,7 +247,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Menü Görünümü</Label>
+              <Label className="text-caption font-medium">Menü Görünümü</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -269,7 +269,7 @@ export function LayoutControls() {
             </div>
 
             <div className="space-y-1">
-              <Label className="text-xs font-medium">Menü Daraltma</Label>
+              <Label className="text-caption font-medium">Menü Daraltma</Label>
               <ToggleGroup
                 size="sm"
                 spacing={0}
@@ -287,7 +287,13 @@ export function LayoutControls() {
               </ToggleGroup>
             </div>
 
-            <Button type="button" size="sm" variant="outline" className="w-full text-xs" onClick={resetPreferences}>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="text-caption w-full"
+              onClick={resetPreferences}
+            >
               Varsayılana Dön
             </Button>
           </div>

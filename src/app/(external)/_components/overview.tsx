@@ -18,15 +18,15 @@ export function Overview() {
       <div className="grid grid-cols-1 gap-12 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] md:gap-16">
         <div className="flex flex-col gap-10 md:gap-12">
           <div className="flex flex-col gap-4">
-            <p className="text-muted-foreground text-xs font-medium">Platform Hakkında</p>
-            <h2 className="text-xl leading-7 tracking-tight text-pretty" id="overview-title">
+            <p className="text-muted-foreground text-caption font-medium">Platform Hakkında</p>
+            <h2 className="text-section-title text-pretty" id="overview-title">
               Çoklu kiracılı (Multi-Tenant) mimariye sahip modern KOBİ ön muhasebe ve operasyon platformu.
             </h2>
           </div>
 
           <div className="flex flex-col gap-4">
-            <p className="text-muted-foreground text-xs font-medium">Tutarlı Tasarım & Modüler Yapı</p>
-            <p className="text-muted-foreground text-sm leading-6">
+            <p className="text-muted-foreground text-caption font-medium">Tutarlı Tasarım & Modüler Yapı</p>
+            <p className="text-muted-foreground text-body leading-6">
               Cari, stok, fatura, üretim (MRP), personel puantaj ve varlık yönetimi ekranları; ortak tema, yazı boyutu
               ve tablo yoğunluğu kurallarıyla tek tasarım sisteminden beslenir.
             </p>
@@ -34,8 +34,8 @@ export function Overview() {
         </div>
 
         <div className="flex flex-col gap-4">
-          <h3 className="text-muted-foreground text-xs font-medium">Aktif Modüller</h3>
-          <ul className="grid grid-cols-1 gap-2 text-sm sm:grid-cols-2">
+          <h3 className="text-overline text-muted-foreground uppercase">Aktif Modüller</h3>
+          <ul className="text-body grid grid-cols-1 gap-2 sm:grid-cols-2">
             {includedScreens.map((screen) => (
               <li key={screen.name}>
                 <Link

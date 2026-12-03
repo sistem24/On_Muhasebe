@@ -12,21 +12,21 @@ export default function Layout({ children }: Readonly<{ children: ReactNode }>) 
         <div className="bg-primary relative order-2 hidden h-full rounded-3xl lg:flex">
           <div className="text-primary-foreground absolute top-10 space-y-1 px-10">
             <Command className="size-10" />
-            <h1 className="text-2xl font-medium">{APP_CONFIG.name}</h1>
-            <p className="text-sm opacity-90">Ön Muhasebe, Üretim, İK ve Varlık Yönetimi.</p>
+            <h1 className="text-section-title">{APP_CONFIG.name}</h1>
+            <p className="text-body opacity-90">Ön Muhasebe, Üretim, İK ve Varlık Yönetimi.</p>
           </div>
 
           <div className="absolute bottom-10 flex w-full justify-between px-10">
             <div className="text-primary-foreground flex-1 space-y-1">
-              <h2 className="font-medium">Çoklu Kiracı İzolasyonu</h2>
-              <p className="text-sm opacity-90">
+              <h2 className="text-card-title">Çoklu Kiracı İzolasyonu</h2>
+              <p className="text-body opacity-90">
                 Her firma kendi kasa, banka, cari, stok ve personel verileriyle güvenle çalışır.
               </p>
             </div>
             <Separator orientation="vertical" className="mx-3 h-auto!" />
             <div className="text-primary-foreground flex-1 space-y-1">
-              <h2 className="font-medium">Anlık Finansal Nabız</h2>
-              <p className="text-sm opacity-90">
+              <h2 className="text-card-title">Anlık Finansal Nabız</h2>
+              <p className="text-body opacity-90">
                 Fatura, üretim reçetesi ve patron raporlarını tek tutarlı panelden yönetin.
               </p>
             </div>

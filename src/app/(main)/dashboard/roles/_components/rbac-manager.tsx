@@ -134,7 +134,7 @@ export function RbacManager({ roles, dbReady }: RbacManagerProps) {
                       const checked = selectedCodes.includes(perm.code);
                       const permId = `perm-${perm.code}`;
                       return (
-                        <div key={perm.code} className="flex items-start gap-2 text-xs">
+                        <div key={perm.code} className="text-caption flex items-start gap-2">
                           <Checkbox
                             id={permId}
                             checked={checked}
@@ -181,7 +181,7 @@ export function RbacManager({ roles, dbReady }: RbacManagerProps) {
                 <TableHead>Tip</TableHead>
                 <TableHead>Kullanıcı</TableHead>
                 {PERMISSION_CATALOG.map((perm) => (
-                  <TableHead key={perm.code} className="text-center text-xs">
+                  <TableHead key={perm.code} className="text-caption text-center">
                     {perm.module}
                   </TableHead>
                 ))}

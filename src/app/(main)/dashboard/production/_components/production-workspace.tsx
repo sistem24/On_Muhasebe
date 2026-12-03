@@ -255,9 +255,9 @@ export function ProductionWorkspace({ dbReady, products, recipes, orders }: Prod
                 ) : null}
 
                 <div className="border-border flex flex-wrap items-center justify-between gap-3 border-t pt-3 md:col-span-4">
-                  <div className="flex items-center gap-2 text-sm">
+                  <div className="text-body flex items-center gap-2">
                     <Typography variant="muted">Toplam Malzeme Maliyeti:</Typography>
-                    <MoneyText amount={mrpAnalysis.totalCost} className="text-base" />
+                    <MoneyText amount={mrpAnalysis.totalCost} size="body" />
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <ExportToolbar
@@ -419,7 +419,7 @@ export function ProductionWorkspace({ dbReady, products, recipes, orders }: Prod
                 <TableBody>
                   {orders.map((ord) => (
                     <TableRow key={ord.id}>
-                      <TableCell className="font-mono text-xs">{ord.producedAt}</TableCell>
+                      <TableCell className="text-caption font-mono">{ord.producedAt}</TableCell>
                       <TableCell className="font-medium">{ord.recipeName}</TableCell>
                       <TableCell>{ord.productName}</TableCell>
                       <TableCell className="text-right font-mono tabular-nums">{ord.producedQty}</TableCell>

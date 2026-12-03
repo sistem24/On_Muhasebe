@@ -224,7 +224,7 @@ export function CrmWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Toplam Alacak</Typography>
             <CardTitle>
-              <MoneyText amount={totalReceivable} tone="positive" className="text-lg" />
+              <MoneyText amount={totalReceivable} tone="positive" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -232,7 +232,7 @@ export function CrmWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Toplam Borç</Typography>
             <CardTitle>
-              <MoneyText amount={-totalPayable} tone="negative" className="text-lg" />
+              <MoneyText amount={-totalPayable} tone="negative" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -240,7 +240,7 @@ export function CrmWorkspace({
           <CardHeader className="pb-2">
             <Typography variant="caption">Net Cari Bakiye</Typography>
             <CardTitle>
-              <MoneyText amount={totalReceivable - totalPayable} tone="auto" className="text-lg" />
+              <MoneyText amount={totalReceivable - totalPayable} tone="auto" size="kpi" />
             </CardTitle>
           </CardHeader>
         </Card>
@@ -340,12 +340,14 @@ export function CrmWorkspace({
                     const meta = TYPE_LABEL[cp.type];
                     return (
                       <TableRow key={cp.id}>
-                        <TableCell className="font-mono text-xs">{cp.code}</TableCell>
+                        <TableCell className="text-caption font-mono">{cp.code}</TableCell>
                         <TableCell className="font-medium">{cp.name}</TableCell>
                         <TableCell>
                           <StatusBadge label={meta.label} tone={meta.tone} />
                         </TableCell>
-                        <TableCell className="text-muted-foreground text-xs">{cp.phone ?? cp.email ?? "—"}</TableCell>
+                        <TableCell className="text-muted-foreground text-caption">
+                          {cp.phone ?? cp.email ?? "—"}
+                        </TableCell>
                         <TableCell className="text-right">
                           <MoneyText amount={cp.balance} currency={cp.currency} tone="auto" />
                         </TableCell>
@@ -563,8 +565,8 @@ export function CrmWorkspace({
                               </Button>
                             ) : null}
                           </TableCell>
-                          <TableCell className="font-mono text-xs">{row.date}</TableCell>
-                          <TableCell className="font-mono text-xs">{row.documentNo}</TableCell>
+                          <TableCell className="text-caption font-mono">{row.date}</TableCell>
+                          <TableCell className="text-caption font-mono">{row.documentNo}</TableCell>
                           <TableCell>{row.description}</TableCell>
                           <TableCell className="text-right">
                             <MoneyText amount={row.debit} currency={row.currency} />
@@ -579,7 +581,7 @@ export function CrmWorkspace({
                         {expanded && row.items ? (
                           <TableRow key={`${row.id}-items`} className="bg-muted/30">
                             <TableCell colSpan={7} className="p-3">
-                              <div className="space-y-1 text-xs">
+                              <div className="text-caption space-y-1">
                                 <Typography variant="label">Fatura Alt Kalemleri</Typography>
                                 {row.items.map((item, idx) => (
                                   <div
@@ -679,8 +681,8 @@ export function CrmWorkspace({
                     return (
                       <TableRow key={rec.id}>
                         <TableCell className="font-medium">{rec.counterpartyName}</TableCell>
-                        <TableCell className="font-mono text-xs">{rec.period}</TableCell>
-                        <TableCell className="font-mono text-xs">{rec.documentNo ?? "—"}</TableCell>
+                        <TableCell className="text-caption font-mono">{rec.period}</TableCell>
+                        <TableCell className="text-caption font-mono">{rec.documentNo ?? "—"}</TableCell>
                         <TableCell className="text-right">
                           <MoneyText amount={rec.ourBalance} />
                         </TableCell>

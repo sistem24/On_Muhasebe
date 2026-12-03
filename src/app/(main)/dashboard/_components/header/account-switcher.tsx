@@ -65,10 +65,10 @@ export function AccountSwitcher({ user, tenantName, isAuthenticated }: AccountSw
               <AvatarImage src={user.image ?? undefined} alt={user.name} />
               <AvatarFallback>{getInitials(user.name)}</AvatarFallback>
             </Avatar>
-            <div className="grid min-w-0 flex-1 text-left text-sm leading-tight">
+            <div className="text-body grid min-w-0 flex-1 text-left leading-tight">
               <span className="truncate font-semibold">{user.name}</span>
-              <span className="text-muted-foreground truncate text-xs">{user.email}</span>
-              <span className="text-primary mt-0.5 flex items-center gap-1 truncate text-[11px] font-medium">
+              <span className="text-muted-foreground text-caption truncate">{user.email}</span>
+              <span className="text-primary text-caption mt-0.5 flex items-center gap-1 truncate font-medium">
                 <Building2 className="size-3 shrink-0" />
                 {tenantName} • {user.roleName}
               </span>

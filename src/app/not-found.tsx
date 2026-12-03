@@ -7,10 +7,10 @@ import { Button } from "@/components/ui/button";
 export default function NotFound() {
   return (
     <div className="flex h-dvh flex-col items-center justify-center space-y-2 text-center">
-      <h1 className="text-2xl font-semibold">Page not found.</h1>
-      <p className="text-muted-foreground">The page you are looking for could not be found.</p>
+      <h1 className="text-page-title">Sayfa bulunamadı</h1>
+      <p className="text-muted-foreground text-body">Aradığınız sayfa taşınmış ya da hiç var olmamış olabilir.</p>
       <Link prefetch={false} replace href="/dashboard/default">
-        <Button variant="outline">Go back home</Button>
+        <Button variant="outline">Kontrol paneline dön</Button>
       </Link>
     </div>
   );

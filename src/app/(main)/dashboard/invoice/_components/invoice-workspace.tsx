@@ -345,10 +345,10 @@ export function InvoiceWorkspace({
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex flex-col gap-1">
           <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl leading-none font-medium tracking-tight">Yeni Fatura Oluştur</h1>
+            <h1 className="text-page-title">Yeni Fatura Oluştur</h1>
             <StatusBadge label={dbReady ? `${invoices.length} Kayıtlı Fatura` : "Önizleme Modu"} tone="info" />
           </div>
-          <p className="text-muted-foreground text-sm">
+          <p className="text-muted-foreground text-body">
             Fatura detaylarını ekleyin, canlı kağıt önizlemeyi inceleyin ve carinize kaydedin.
           </p>
         </div>
@@ -486,9 +486,9 @@ export function InvoiceWorkspace({
               <TableBody>
                 {invoices.map((inv) => (
                   <TableRow key={inv.id}>
-                    <TableCell className="font-mono text-xs">{inv.invoiceNumber}</TableCell>
-                    <TableCell className="text-xs">{INVOICE_TYPE_LABEL[inv.type]}</TableCell>
-                    <TableCell className="text-muted-foreground text-xs">{inv.issueDate}</TableCell>
+                    <TableCell className="text-caption font-mono">{inv.invoiceNumber}</TableCell>
+                    <TableCell className="text-caption">{INVOICE_TYPE_LABEL[inv.type]}</TableCell>
+                    <TableCell className="text-muted-foreground text-caption">{inv.issueDate}</TableCell>
                     <TableCell className="font-medium">{inv.counterpartyName}</TableCell>
                     <TableCell>
                       <StatusBadge

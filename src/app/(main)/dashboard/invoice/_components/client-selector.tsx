@@ -96,7 +96,7 @@ export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSele
   return (
     <section className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-medium tracking-tight">Fatura Edilen</h2>
+        <h2 className="text-card-title">Fatura Edilen</h2>
 
         <Dialog open={open} onOpenChange={setOpen}>
           <DialogTrigger asChild>
@@ -173,7 +173,7 @@ export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSele
 
           return (
             <Field className="gap-1">
-              <FieldLabel className="text-xs">Cari Hesap</FieldLabel>
+              <FieldLabel className="text-caption">Cari Hesap</FieldLabel>
               <Select
                 value={selectedClient.id}
                 onValueChange={(clientId) => {
@@ -188,12 +188,12 @@ export function ClientSelector({ dbReady, clients, onClientCreated }: ClientSele
                   <SelectValue placeholder="Cari hesap seçin">
                     <div className="flex items-center gap-2 py-0.5">
                       <Avatar className="after:rounded-md">
-                        <AvatarFallback className="bg-muted text-foreground rounded-md text-xs font-medium">
+                        <AvatarFallback className="bg-muted text-foreground text-caption rounded-md font-medium">
                           {getInitials(selectedClient.name).slice(0, 2)}
                         </AvatarFallback>
                       </Avatar>
 
-                      <div className="min-w-0 text-left text-xs">
+                      <div className="text-caption min-w-0 text-left">
                         <div className="truncate font-medium">{selectedClient.name}</div>
                         <div className="text-muted-foreground truncate">
                           {selectedClient.email || selectedClient.taxId || "E-posta / VKN tanımlı değil"}

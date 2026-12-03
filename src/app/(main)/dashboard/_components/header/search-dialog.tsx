@@ -141,8 +141,8 @@ export function SearchDialog({ hiddenModules = [] }: { hiddenModules?: readonly 
       >
         <Search data-icon="inline-start" />
         <span className="hidden sm:inline">Hızlı Ara</span>
-        <kbd className="bg-muted inline-flex h-5 items-center gap-1 rounded border px-1.5 text-[10px] font-medium select-none">
-          <span className="text-xs">⌘</span>K
+        <kbd className="bg-muted text-caption inline-flex h-5 items-center gap-1 rounded border px-1.5 font-medium select-none">
+          <span className="text-caption">⌘</span>K
         </kbd>
       </Button>
       <CommandDialog open={open} onOpenChange={handleOpenChange}>

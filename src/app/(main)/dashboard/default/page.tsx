@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
+import { dec } from "@/lib/accounting/money";
+import { monthlySeries, summarizeInvoices } from "@/lib/accounting/reporting";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
 
@@ -29,22 +31,24 @@ export default async function DashboardDefaultPage() {
     prisma.employee.count({ where: { tenantId, isActive: true } }),
   ]);
 
-  const totalSales = invoices.filter((i) => i.type === "SALES").reduce((s, i) => s + Number(i.grandTotal), 0);
-  const totalPurchases = invoices.filter((i) => i.type === "PURCHASE").reduce((s, i) => s + Number(i.grandTotal), 0);
-  const totalCollections = txs.filter((t) => t.type === "COLLECTION").reduce((s, t) => s + Number(t.amount), 0);
-  const totalPayments = txs.filter((t) => t.type === "PAYMENT").reduce((s, t) => s + Number(t.amount), 0);
-  const totalCashAndBank =
-    cash.reduce((s, c) => s + Number(c.balance), 0) + bank.reduce((s, b) => s + Number(b.balance), 0);
-  const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount), 0);
-
-  const monthMap = new Map<string, { satis: number; alis: number }>();
-  for (const inv of invoices) {
-    const label = new Intl.DateTimeFormat("tr-TR", { month: "short" }).format(inv.issueDate);
-    const cur = monthMap.get(label) ?? { satis: 0, alis: 0 };
-    if (inv.type === "SALES") cur.satis += Number(inv.grandTotal);
-    if (inv.type === "PURCHASE") cur.alis += Number(inv.grandTotal);
-    monthMap.set(label, cur);
-  }
+  // Satış/alış: KDV hariç, TL karşılığı, iadeler düşülmüş. Nakit akışı ve bakiyeler: yalnız TL hesaplar
+  // (dövizli kasa/banka ve işlemler kur olmadan TL ile toplanmaz).
+  const { netSales, netPurchases } = summarizeInvoices(invoices);
+  const totalSales = netSales.toNumber();
+  const totalPurchases = netPurchases.toNumber();
+  const sumTry = (rows: { currency: string; amount?: unknown; balance?: unknown }[], field: "amount" | "balance") =>
+    rows.filter((r) => r.currency === "TRY").reduce((acc, r) => acc.plus(dec(String(r[field] ?? 0))), dec(0));
+  const totalCollections = sumTry(
+    txs.filter((t) => t.type === "COLLECTION"),
+    "amount",
+  ).toNumber();
+  const totalPayments = sumTry(
+    txs.filter((t) => t.type === "PAYMENT"),
+    "amount",
+  ).toNumber();
+  const totalCashAndBank = sumTry(cash, "balance").plus(sumTry(bank, "balance")).toNumber();
+  const totalExpenses = sumTry(expenses, "amount").toNumber();
+  const series = monthlySeries(invoices, 6);
 
   const criticalProducts = products
     .filter((p) => p.kind !== "SERVICE" && Number(p.stockQuantity) < Number(p.criticalLevel))
@@ -73,11 +77,7 @@ export default async function DashboardDefaultPage() {
           employees: employeeCount,
         },
         criticalProducts,
-        monthlyComparison: Array.from(monthMap.entries()).map(([month, v]) => ({
-          month,
-          satis: v.satis,
-          alis: v.alis,
-        })),
+        monthlyComparison: series.map((p) => ({ month: p.label, satis: p.sales, alis: p.purchases })),
       }}
     />
   );

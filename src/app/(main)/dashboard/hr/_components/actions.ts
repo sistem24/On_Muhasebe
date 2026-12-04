@@ -13,6 +13,9 @@ import {
   type LeaveType,
   type PaymentMethod,
 } from "@/generated/prisma/client";
+import { AccountingError } from "@/lib/accounting/invoice-posting";
+import { money } from "@/lib/accounting/money";
+import { adjustTreasury, type TreasuryAccount } from "@/lib/accounting/treasury";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
@@ -123,19 +126,14 @@ export async function createEmployeePaymentAction(input: z.infer<typeof paymentS
   try {
     await prisma.$transaction(async (tx) => {
       const emp = await tx.employee.findFirst({ where: { id: d.employeeId, tenantId: ctx.tenant.id } });
-      if (!emp) throw new Error("Personel bulunamadı.");
+      if (!emp) throw new AccountingError("Personel bulunamadı.");
 
-      if (d.method === "CASH" && d.cashRegisterId) {
-        await tx.cashRegister.update({
-          where: { id: d.cashRegisterId, tenantId: ctx.tenant.id },
-          data: { balance: { decrement: d.amount } },
-        });
-      } else if (d.bankAccountId) {
-        await tx.bankAccount.update({
-          where: { id: d.bankAccountId, tenantId: ctx.tenant.id },
-          data: { balance: { decrement: d.amount } },
-        });
-      }
+      // Personel ödemeleri TL; kasa eksiye düşemez, hesap dövizi TL olmalı.
+      const account: TreasuryAccount =
+        d.method === "CASH"
+          ? { kind: "cash", id: d.cashRegisterId ?? "" }
+          : { kind: "bank", id: d.bankAccountId ?? "" };
+      await adjustTreasury(tx, ctx.tenant.id, account, money(d.amount).negated(), "TRY");
 
       const payment = await tx.employeePayment.create({
         data: {

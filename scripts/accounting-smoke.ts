@@ -11,6 +11,7 @@ import {
   postInvoice,
 } from "../src/lib/accounting/invoice-posting";
 import { dec } from "../src/lib/accounting/money";
+import { adjustTreasury } from "../src/lib/accounting/treasury";
 import { prisma } from "../src/lib/prisma";
 
 class Rollback extends Error {}
@@ -149,6 +150,39 @@ async function main() {
       }
       const supplierAfter = await tx.counterparty.findFirstOrThrow({ where: { id: supplier.id, tenantId } });
       check("Alış faturası cariyi borçlandırır (−360)", dec(supplierAfter.balance).eq(-360));
+
+      // 7) Hazine kuralları: kasa eksiye düşmez, döviz uyuşmazlığı engellenir, virman iki ucu da günceller
+      const cash = await tx.cashRegister.create({
+        data: { tenantId, name: "Smoke Kasa", currency: "TRY", openingBalance: 100, balance: 100 },
+      });
+      const usdBank = await tx.bankAccount.create({
+        data: { tenantId, bankName: "Smoke USD Banka", currency: "USD", openingBalance: 0, balance: 0 },
+      });
+      const tryBank = await tx.bankAccount.create({
+        data: { tenantId, bankName: "Smoke TL Banka", currency: "TRY", openingBalance: 0, balance: 0 },
+      });
+      const expectFail = async (label: string, fn: () => Promise<unknown>) => {
+        try {
+          await fn();
+          check(label, false);
+        } catch (err) {
+          check(label, err instanceof AccountingError, (err as Error).message);
+        }
+      };
+      await expectFail("Kasa eksiye düşmez", () =>
+        adjustTreasury(tx, tenantId, { kind: "cash", id: cash.id }, dec(-150), "TRY"),
+      );
+      await expectFail("TL işlem USD hesaba yazılmaz", () =>
+        adjustTreasury(tx, tenantId, { kind: "bank", id: usdBank.id }, dec(10), "TRY"),
+      );
+      await adjustTreasury(tx, tenantId, { kind: "cash", id: cash.id }, dec(-60), "TRY");
+      await adjustTreasury(tx, tenantId, { kind: "bank", id: tryBank.id }, dec(60), "TRY");
+      const cashAfter = await tx.cashRegister.findFirstOrThrow({ where: { id: cash.id, tenantId } });
+      const bankAfter = await tx.bankAccount.findFirstOrThrow({ where: { id: tryBank.id, tenantId } });
+      check("Virman: kasa 100→40, banka 0→60", dec(cashAfter.balance).eq(40) && dec(bankAfter.balance).eq(60));
+      await expectFail("Banka eksiye düşebilir ama döviz yine kontrol edilir", () =>
+        adjustTreasury(tx, tenantId, { kind: "bank", id: usdBank.id }, dec(-5), "EUR"),
+      );
 
       throw new Rollback();
     });

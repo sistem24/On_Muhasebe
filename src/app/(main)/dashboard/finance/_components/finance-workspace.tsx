@@ -90,7 +90,6 @@ export interface RateRow {
 }
 
 interface FinanceWorkspaceProps {
-  dbReady: boolean;
   cashRegisters: CashRow[];
   bankAccounts: BankRow[];
   transactions: TxRow[];
@@ -121,7 +120,6 @@ const TX_LABEL: Record<string, string> = {
 };
 
 export function FinanceWorkspace({
-  dbReady,
   cashRegisters,
   bankAccounts,
   transactions,
@@ -147,9 +145,14 @@ export function FinanceWorkspace({
   const [txAmount, setTxAmount] = useState("");
   const [txCurrency, setTxCurrency] = useState<"TRY" | "USD" | "EUR">("TRY");
   const [txSrcCash, setTxSrcCash] = useState(cashRegisters[0]?.id ?? "");
-  const [txSrcBank, setTxSrcBank] = useState("");
-  const [txDstCash, setTxDstCash] = useState("");
-  const [txDstBank, setTxDstBank] = useState(bankAccounts[0]?.id ?? "");
+  const [txSrcBank, setTxSrcBank] = useState(bankAccounts[0]?.id ?? "");
+  // Virman: tek kaynak ve tek hedef ("cash:<id>" | "bank:<id>").
+  const [transferSrc, setTransferSrc] = useState(cashRegisters[0] ? `cash:${cashRegisters[0].id}` : "");
+  const [transferDst, setTransferDst] = useState(bankAccounts[0] ? `bank:${bankAccounts[0].id}` : "");
+  const treasuryOptions = [
+    ...cashRegisters.map((c) => ({ value: `cash:${c.id}`, label: `Kasa · ${c.name} (${c.currency})` })),
+    ...bankAccounts.map((b) => ({ value: `bank:${b.id}`, label: `Banka · ${b.bankName} (${b.currency})` })),
+  ];
   const [txDesc, setTxDesc] = useState("");
 
   const [chequeDir, setChequeDir] = useState<"PORTFOLIO" | "GIVEN">("PORTFOLIO");
@@ -174,21 +177,12 @@ export function FinanceWorkspace({
   const totalCashTry = cashRegisters.filter((c) => c.currency === "TRY").reduce((sum, c) => sum + c.balance, 0);
   const totalBankTry = bankAccounts.filter((b) => b.currency === "TRY").reduce((sum, b) => sum + b.balance, 0);
   const portfolioChequesTry = cheques
-    .filter((c) => c.direction === "PORTFOLIO" && c.status === "IN_PORTFOLIO")
+    .filter((c) => c.direction === "PORTFOLIO" && c.status === "IN_PORTFOLIO" && c.currency === "TRY")
     .reduce((sum, c) => sum + c.amount, 0);
-  const totalExpenseTry = expenses.reduce((sum, e) => sum + e.amount, 0);
-
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
+  const totalExpenseTry = expenses.filter((e) => e.currency === "TRY").reduce((sum, e) => sum + e.amount, 0);
 
   function onAddCash(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createCashRegisterAction({
         name: cashName,
@@ -207,7 +201,6 @@ export function FinanceWorkspace({
 
   function onAddBank(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createBankAccountAction({
         bankName,
@@ -230,16 +223,22 @@ export function FinanceWorkspace({
 
   function onSubmitTx(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createFinancialTxAction({
         type: txType,
         amount: Number(txAmount),
         currency: txCurrency,
-        cashRegisterId: txSrcCash || undefined,
-        bankAccountId: txSrcBank || undefined,
-        targetCashRegisterId: txDstCash || undefined,
-        targetBankAccountId: txDstBank || undefined,
+        ...(txType === "TRANSFER"
+          ? {
+              cashRegisterId: transferSrc.startsWith("cash:") ? transferSrc.slice(5) : undefined,
+              bankAccountId: transferSrc.startsWith("bank:") ? transferSrc.slice(5) : undefined,
+              targetCashRegisterId: transferDst.startsWith("cash:") ? transferDst.slice(5) : undefined,
+              targetBankAccountId: transferDst.startsWith("bank:") ? transferDst.slice(5) : undefined,
+            }
+          : {
+              cashRegisterId: txType === "CASH_IN" || txType === "CASH_OUT" ? txSrcCash : undefined,
+              bankAccountId: txType === "BANK_IN" || txType === "BANK_OUT" ? txSrcBank : undefined,
+            }),
         description: txDesc,
       });
       if (!res.ok) {
@@ -253,7 +252,6 @@ export function FinanceWorkspace({
   }
 
   function onReverseTx(id: string) {
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await reverseFinancialTxAction(id);
       if (!res.ok) {
@@ -266,7 +264,6 @@ export function FinanceWorkspace({
 
   function onAddCheque(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createChequeAction({
         direction: chequeDir,
@@ -290,7 +287,6 @@ export function FinanceWorkspace({
 
   function onAddExpense(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createExpenseAction({
         categoryId: expCatId,
@@ -313,7 +309,6 @@ export function FinanceWorkspace({
   }
 
   function onSyncTcmb() {
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await syncTcmbRatesAction();
       if (!res.ok) {
@@ -326,7 +321,6 @@ export function FinanceWorkspace({
 
   function onManualRate(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await upsertManualRateAction({
         currencyCode: manualCode,
@@ -348,9 +342,7 @@ export function FinanceWorkspace({
       <PageHeader
         title="Finans, Kasa, Banka, Çek & Giderler"
         description="Çoklu kasa ve banka hesapları, virman/transferler, çek portföyü, şirket giderleri ve TCMB döviz kurları."
-        badge={
-          <StatusBadge label={dbReady ? "Canlı Finans" : "Önizleme Modu"} tone={dbReady ? "success" : "warning"} />
-        }
+        badge={<StatusBadge label="TL toplamları" tone="info" />}
         actions={
           <Button type="button" variant="outline" size="sm" onClick={onSyncTcmb} disabled={isPending}>
             {isPending ? <Loader2 className="size-4 animate-spin" /> : <RefreshCw className="size-4" />}
@@ -597,9 +589,9 @@ export function FinanceWorkspace({
                   </Select>
                 </div>
 
-                {(txType === "CASH_IN" || txType === "CASH_OUT" || txType === "TRANSFER") && (
+                {(txType === "CASH_IN" || txType === "CASH_OUT") && (
                   <div className="space-y-1">
-                    <Label>{txType === "TRANSFER" ? "Kaynak Kasa (Opsiyonel)" : "Kasa"}</Label>
+                    <Label>Kasa</Label>
                     <Select value={txSrcCash} onValueChange={setTxSrcCash}>
                       <SelectTrigger>
                         <SelectValue placeholder="Seçiniz" />
@@ -615,9 +607,9 @@ export function FinanceWorkspace({
                   </div>
                 )}
 
-                {(txType === "BANK_IN" || txType === "BANK_OUT" || txType === "TRANSFER") && (
+                {(txType === "BANK_IN" || txType === "BANK_OUT") && (
                   <div className="space-y-1">
-                    <Label>{txType === "TRANSFER" ? "Kaynak Banka (Opsiyonel)" : "Banka Hesabı"}</Label>
+                    <Label>Banka Hesabı</Label>
                     <Select value={txSrcBank} onValueChange={setTxSrcBank}>
                       <SelectTrigger>
                         <SelectValue placeholder="Seçiniz" />
@@ -636,32 +628,34 @@ export function FinanceWorkspace({
                 {txType === "TRANSFER" && (
                   <>
                     <div className="space-y-1">
-                      <Label>Hedef Kasa (Opsiyonel)</Label>
-                      <Select value={txDstCash} onValueChange={setTxDstCash}>
-                        <SelectTrigger>
+                      <Label>Kaynak Hesap</Label>
+                      <Select value={transferSrc} onValueChange={setTransferSrc}>
+                        <SelectTrigger aria-label="Kaynak hesap">
                           <SelectValue placeholder="Seçiniz" />
                         </SelectTrigger>
                         <SelectContent>
-                          {cashRegisters.map((c) => (
-                            <SelectItem key={c.id} value={c.id}>
-                              {c.name}
+                          {treasuryOptions.map((o) => (
+                            <SelectItem key={o.value} value={o.value}>
+                              {o.label}
                             </SelectItem>
                           ))}
                         </SelectContent>
                       </Select>
                     </div>
                     <div className="space-y-1">
-                      <Label>Hedef Banka (Opsiyonel)</Label>
-                      <Select value={txDstBank} onValueChange={setTxDstBank}>
-                        <SelectTrigger>
+                      <Label>Hedef Hesap</Label>
+                      <Select value={transferDst} onValueChange={setTransferDst}>
+                        <SelectTrigger aria-label="Hedef hesap">
                           <SelectValue placeholder="Seçiniz" />
                         </SelectTrigger>
                         <SelectContent>
-                          {bankAccounts.map((b) => (
-                            <SelectItem key={b.id} value={b.id}>
-                              {b.bankName}
-                            </SelectItem>
-                          ))}
+                          {treasuryOptions
+                            .filter((o) => o.value !== transferSrc)
+                            .map((o) => (
+                              <SelectItem key={o.value} value={o.value}>
+                                {o.label}
+                              </SelectItem>
+                            ))}
                         </SelectContent>
                       </Select>
                     </div>
@@ -831,7 +825,6 @@ export function FinanceWorkspace({
                             value={ch.status}
                             disabled={isPending}
                             onValueChange={(v) => {
-                              if (!guardPreview()) return;
                               startTransition(async () => {
                                 await updateChequeStatusAction(ch.id, v as ChequeStatus);
                                 toast.success("Çek durumu güncellendi.");

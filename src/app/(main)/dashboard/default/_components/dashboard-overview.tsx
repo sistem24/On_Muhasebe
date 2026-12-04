@@ -16,7 +16,7 @@ import {
   TrendingUp,
   Users,
 } from "lucide-react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { MoneyText } from "@/components/shared/money-text";
 import { PageHeader } from "@/components/shared/page-header";
@@ -25,6 +25,7 @@ import { Typography } from "@/components/shared/typography";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import {
   Dialog,
   DialogContent,
@@ -33,6 +34,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+
+const MONTHLY_CHART_CONFIG = {
+  satis: { label: "Satış", color: "var(--chart-1)" },
+  alis: { label: "Alış", color: "var(--chart-2)" },
+} satisfies ChartConfig;
 
 export interface DashboardSummaryData {
   dbReady: boolean;
@@ -67,14 +73,14 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
 
   const summaryCards = [
     {
-      label: "Toplam Satış",
+      label: "Net Satış (KDV hariç)",
       value: data.totalSales,
       href: "/dashboard/invoice",
       icon: TrendingUp,
       tone: "positive" as const,
     },
     {
-      label: "Toplam Alış",
+      label: "Net Alış (KDV hariç)",
       value: data.totalPurchases,
       href: "/dashboard/invoice",
       icon: ReceiptText,
@@ -95,7 +101,7 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
       tone: "negative" as const,
     },
     {
-      label: "Güncel Kasa & Banka",
+      label: "Kasa & Banka (TL)",
       value: data.totalCashAndBank,
       href: "/dashboard/finance",
       icon: Banknote,
@@ -210,25 +216,24 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
         <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle>Aylık Alış / Satış Karşılaştırması</CardTitle>
-            <CardDescription>Son dönem fatura toplamlarının aylık dağılımı (TRY).</CardDescription>
+            <CardDescription>Son 6 ay, KDV hariç, TL karşılığı; iadeler düşülmüş.</CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={data.monthlyComparison}>
-                <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--popover)",
-                    borderColor: "var(--border)",
-                    color: "var(--popover-foreground)",
-                  }}
+          <CardContent>
+            <ChartContainer config={MONTHLY_CHART_CONFIG} className="h-72 w-full">
+              <BarChart data={data.monthlyComparison} accessibilityLayer>
+                <CartesianGrid vertical={false} />
+                <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                <YAxis
+                  tickLine={false}
+                  axisLine={false}
+                  width={64}
+                  tickFormatter={(v: number) => new Intl.NumberFormat("tr-TR", { notation: "compact" }).format(v)}
                 />
-                <Bar dataKey="satis" name="Satış" fill="var(--chart-1)" radius={[4, 4, 0, 0]} />
-                <Bar dataKey="alis" name="Alış" fill="var(--chart-2)" radius={[4, 4, 0, 0]} />
+                <ChartTooltip content={<ChartTooltipContent />} />
+                <Bar dataKey="satis" fill="var(--color-satis)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="alis" fill="var(--color-alis)" radius={[4, 4, 0, 0]} />
               </BarChart>
-            </ResponsiveContainer>
+            </ChartContainer>
           </CardContent>
         </Card>
 

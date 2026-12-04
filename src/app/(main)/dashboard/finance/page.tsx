@@ -60,7 +60,6 @@ export default async function FinancePage() {
 
   return (
     <FinanceWorkspace
-      dbReady
       cashRegisters={cashRegisters.map((c) => ({
         id: c.id,
         name: c.name,

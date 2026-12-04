@@ -14,6 +14,7 @@ import {
 import { isUniqueViolation, nextCounterpartyCode } from "@/lib/accounting/codes";
 import { AccountingError, applyPaymentToInvoice } from "@/lib/accounting/invoice-posting";
 import { money } from "@/lib/accounting/money";
+import { adjustTreasury, type TreasuryAccount } from "@/lib/accounting/treasury";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
@@ -194,30 +195,12 @@ export async function createCounterpartySettlementAction(input: z.infer<typeof s
       const amount = money(data.amount);
       const signed = data.direction === "COLLECTION" ? amount : amount.negated();
 
-      if (data.method === "CASH" && data.cashRegisterId) {
-        const cash = await tx.cashRegister.findFirst({
-          where: { id: data.cashRegisterId, tenantId: ctx.tenant.id },
-        });
-        if (!cash) throw new AccountingError("Kasa bulunamadı.");
-        if (cash.currency !== data.currency) throw new AccountingError(`Seçilen kasa ${cash.currency} cinsinden.`);
-        await tx.cashRegister.update({
-          where: { id: cash.id, tenantId: ctx.tenant.id },
-          data: { balance: { increment: signed.toFixed(2) } },
-        });
-      } else if (data.bankAccountId) {
-        const bank = await tx.bankAccount.findFirst({
-          where: { id: data.bankAccountId, tenantId: ctx.tenant.id },
-        });
-        if (!bank) throw new AccountingError("Banka hesabı bulunamadı.");
-        if (bank.currency !== data.currency)
-          throw new AccountingError(`Seçilen banka hesabı ${bank.currency} cinsinden.`);
-        await tx.bankAccount.update({
-          where: { id: bank.id, tenantId: ctx.tenant.id },
-          data: { balance: { increment: signed.toFixed(2) } },
-        });
-      }
+      const account: TreasuryAccount =
+        data.method === "CASH"
+          ? { kind: "cash", id: data.cashRegisterId ?? "" }
+          : { kind: "bank", id: data.bankAccountId ?? "" };
+      await adjustTreasury(tx, ctx.tenant.id, account, signed, data.currency);
 
-      // Alacak bakiyesi (+) iken tahsilat düşer (-), ödeme (+) artırır
       await tx.counterparty.update({
         where: { id: counterparty.id, tenantId: ctx.tenant.id },
         data: { balance: { increment: signed.negated().toFixed(2) } },

@@ -68,22 +68,14 @@ export function validateReadOnlyTenantSql(rawSql: string): { ok: true; sql: stri
   return { ok: true, sql: trimmed };
 }
 
-const SCHEMA_SUMMARY = `
-PostgreSQL tabloları (her tabloda tenant_id sütunu zorunlu ve $1 parametresi olarak verilmelidir):
-- counterparties (id, tenant_id, code, type, name, currency, balance, is_active)
-- products (id, tenant_id, code, name, kind, unit, purchase_price, sale_price, vat_rate, stock_quantity, critical_level)
-- invoices (id, tenant_id, invoice_number, type ['SALES','PURCHASE','SALES_RETURN','PURCHASE_RETURN'], counterparty_id, issue_date, due_date, currency, subtotal, vat_total, grand_total, paid_amount, status)
-- invoice_items (id, invoice_id, product_id, quantity, unit_price, discount_rate, vat_rate, line_total)
-- cash_registers (id, tenant_id, name, currency, balance)
-- bank_accounts (id, tenant_id, bank_name, currency, balance)
-- cheques (id, tenant_id, direction ['PORTFOLIO','GIVEN'], cheque_number, bank_name, due_date, amount, currency, status)
-- expenses (id, tenant_id, title, amount, currency, expense_date, payment_method)
-- employees (id, tenant_id, first_name, last_name, title, hire_date, net_salary, leave_balance_days, is_active)
-- vehicles (id, tenant_id, plate, brand_model, current_km, traffic_insurance_due, kasko_due)
-`;
-
-export function buildFallbackSql(question: string): { sql: string; explanation: string } {
-  const q = question.toLowerCase();
+/**
+ * Hazır sorgu kataloğu (güvenilir SQL, `tenant_id = $1`). Personel/maaş sorgusu yalnız İK yetkisiyle döner.
+ */
+export function buildFallbackSql(
+  question: string,
+  options: { canSeePayroll: boolean } = { canSeePayroll: false },
+): { sql: string; explanation: string } {
+  const q = question.toLocaleLowerCase("tr-TR");
 
   if (q.includes("alış") && q.includes("fatura")) {
     return {
@@ -107,7 +99,7 @@ LIMIT 50`,
     };
   }
 
-  if (q.includes("çalışan") || q.includes("personel") || q.includes("maaş")) {
+  if (options.canSeePayroll && (q.includes("çalışan") || q.includes("personel") || q.includes("maaş"))) {
     return {
       sql: `SELECT first_name || ' ' || last_name AS "Ad Soyad", COALESCE(title, '-') AS "Görev", net_salary AS "Net Maaş", leave_balance_days AS "Kalan İzin"
 FROM employees
@@ -161,60 +153,86 @@ LIMIT 25`,
   };
 }
 
-export async function generateTenantReadOnlySql(question: string): Promise<{ sql: string; explanation: string }> {
-  const apiKey = env.GEMINI_API_KEY;
-  if (!apiKey) {
-    return buildFallbackSql(question);
+const SANDBOX_FORBIDDEN = [...FORBIDDEN_KEYWORDS, "RESET", "LISTEN", "NOTIFY", "PREPARE", "DEALLOCATE"] as const;
+
+/**
+ * Sandbox'ta çalışacak, dil modelinin ürettiği sorgu için ön denetim. Asıl güvenlik veritabanı sandbox'ındadır
+ * (yetkisiz rol + firma görünümleri); bu kontrol yalnızca bariz hataları erken ve anlaşılır biçimde reddeder.
+ */
+export function validateSandboxSql(rawSql: string): { ok: true; sql: string } | { ok: false; error: string } {
+  const trimmed = rawSql.trim().replace(/;+\s*$/, "");
+  if (!trimmed) return { ok: false, error: "Boş SQL sorgusu çalıştırılamaz." };
+  if (trimmed.length > 4000) return { ok: false, error: "Sorgu çok uzun." };
+  if (trimmed.includes(";")) return { ok: false, error: "Çoklu SQL ifadesine izin verilmez." };
+  if (trimmed.includes("--") || trimmed.includes("/*")) return { ok: false, error: "SQL yorumlarına izin verilmez." };
+  if (/\$\d/.test(trimmed)) return { ok: false, error: "Sorgu parametre içeremez." };
+  const upper = trimmed.toUpperCase();
+  if (!upper.startsWith("SELECT") && !upper.startsWith("WITH")) {
+    return { ok: false, error: "Yalnızca salt-okunur SELECT sorgularına izin verilir." };
   }
+  for (const kw of SANDBOX_FORBIDDEN) {
+    if (new RegExp(`\\b${kw}\\b`, "i").test(trimmed)) {
+      return { ok: false, error: `Güvenlik kuralı: '${kw}' ifadesi kullanılamaz.` };
+    }
+  }
+  return { ok: true, sql: trimmed };
+}
+
+/**
+ * Soruyu Gemini ile sandbox şemasına göre SQL'e çevirir. Anahtar yoksa ya da yanıt kullanılamazsa null döner
+ * (çağıran hazır kataloğa düşer). Dil modeline yalnızca soru ve şema gider; firma verisi gönderilmez.
+ */
+export async function generateSandboxSql(
+  question: string,
+  schemaSummary: string,
+): Promise<{ sql: string; explanation: string } | null> {
+  const apiKey = env.GEMINI_API_KEY;
+  if (!apiKey) return null;
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent",
       {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: AbortSignal.timeout(10000),
+        headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
+        signal: AbortSignal.timeout(15000),
         body: JSON.stringify({
           contents: [
             {
               parts: [
                 {
-                  text: `Sen yalnızca PostgreSQL SELECT sorgusu üreten bir asistansın.
+                  text: `Sen bir ön muhasebe uygulaması için PostgreSQL SELECT sorgusu üreten asistansın.
 Kurallar:
-1) Sadece tek bir SELECT sorgusu üret. Noktalı virgül, yorum, DML/DDL yasak.
-2) Her sorguda mutlaka WHERE tenant_id = $1 filtresi kullan.
-3) LIMIT 50 ekle.
-4) Sadece JSON döndür: {"sql": "...", "explanation": "..."}
-Şema:
-${SCHEMA_SUMMARY}
+1) Yalnızca tek bir SELECT (veya WITH ... SELECT) sorgusu üret. Noktalı virgül, yorum, parametre ($1) ve DML/DDL yasak.
+2) Aşağıdaki tablolar zaten yalnızca kullanıcının firmasına ait satırları içerir; tenant_id filtresi YAZMA.
+3) Şema önekleri (public.) kullanma. Sütun takma adlarını Türkçe ve çift tırnaklı ver (ör. AS "Cari Unvan").
+4) En fazla 50 satır döndür (LIMIT 50).
+5) Yalnızca JSON döndür: {"sql": "...", "explanation": "Türkçe kısa açıklama"}
+Tablolar:
+${schemaSummary}
 Kullanıcı sorusu: ${question}`,
                 },
               ],
             },
           ],
-          generationConfig: { responseMimeType: "application/json" },
+          generationConfig: { responseMimeType: "application/json", temperature: 0 },
         }),
       },
     );
-
-    if (!response.ok) {
-      return buildFallbackSql(question);
-    }
+    if (!response.ok) return null;
 
     const data = (await response.json()) as {
       candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
     };
     const rawText = data.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) return buildFallbackSql(question);
-
-    const parsed = JSON.parse(rawText) as { sql?: string; explanation?: string };
-    if (!parsed.sql) return buildFallbackSql(question);
-
+    if (!rawText) return null;
+    const parsed = JSON.parse(rawText) as { sql?: unknown; explanation?: unknown };
+    if (typeof parsed.sql !== "string" || parsed.sql.trim() === "") return null;
     return {
       sql: parsed.sql,
-      explanation: parsed.explanation ?? "Sorgu çalıştırıldı.",
+      explanation: typeof parsed.explanation === "string" ? parsed.explanation.slice(0, 300) : "Sorgu çalıştırıldı.",
     };
   } catch {
-    return buildFallbackSql(question);
+    return null;
   }
 }

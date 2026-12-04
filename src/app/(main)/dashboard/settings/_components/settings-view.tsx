@@ -83,12 +83,22 @@ export function SettingsView({ tenant, auditLogs }: SettingsViewProps) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ target: importTarget, csvText }),
       });
-      const body = (await response.json()) as { ok?: boolean; importedCount?: number; error?: string };
+      const body = (await response.json()) as {
+        ok?: boolean;
+        created?: number;
+        updated?: number;
+        error?: string;
+        errors?: { line: number; message: string }[];
+      };
       if (!response.ok || !body.ok) {
-        toast.error(body.error ?? "İçe aktarma başarısız.");
+        const details = body.errors
+          ?.slice(0, 5)
+          .map((e) => `Satır ${e.line}: ${e.message}`)
+          .join("\n");
+        toast.error(body.error ?? "İçe aktarma başarısız.", details ? { description: details } : undefined);
         return;
       }
-      toast.success(`${body.importedCount ?? 0} kayıt başarıyla içe aktarıldı.`);
+      toast.success(`İçe aktarma tamamlandı: ${body.created ?? 0} yeni, ${body.updated ?? 0} güncellendi.`);
     } catch {
       toast.error("Sunucuya bağlanılamadı.");
     } finally {

@@ -3,17 +3,15 @@ import { NextResponse } from "next/server";
 import { AuditAction } from "@/generated/prisma/client";
 import { writeAuditLog } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
-import { hasPermission } from "@/lib/rbac";
-import { getSessionContext } from "@/lib/tenant-context";
+import { RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit";
+import { requireApiTenantContext } from "@/lib/tenant-context";
 
 export async function GET() {
-  const ctx = await getSessionContext();
-  if (!ctx.dbReady || !ctx.authenticated || !ctx.tenant || !ctx.user) {
-    return NextResponse.json({ error: "Yetkisiz veya veritabanı bağlantısı yok." }, { status: 401 });
-  }
-  if (!hasPermission(ctx.permissions, "settings:manage")) {
-    return NextResponse.json({ error: "Yedekleme yetkiniz bulunmuyor." }, { status: 403 });
-  }
+  const guard = await requireApiTenantContext("settings:manage");
+  if (!guard.ok) return guard.response;
+  const { ctx } = guard;
+  const limited = rateLimitResponse(RATE_LIMITS.export, ctx.user.id);
+  if (limited) return limited;
 
   const tenantId = ctx.tenant.id;
   const [counterparties, products, invoices, cashRegisters, bankAccounts, expenses, employees, vehicles, assets] =

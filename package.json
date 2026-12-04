@@ -21,6 +21,7 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:smoke": "tsx --tsconfig tsconfig.json scripts/accounting-smoke.ts",
+    "test:isolation": "tsx --tsconfig tsconfig.json scripts/isolation-smoke.ts",
     "db:migrate:deploy": "prisma migrate deploy",
     "postinstall": "prisma generate"
   },

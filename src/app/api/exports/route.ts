@@ -5,18 +5,25 @@ import { z } from "zod";
 import { generateExcelBuffer } from "@/lib/exports/excel-generator";
 import { generateTablePdfBuffer } from "@/lib/exports/pdf-generator";
 import { generateExecutivePptxBuffer } from "@/lib/exports/pptx-generator";
+import { readJsonBody } from "@/lib/http";
+import { RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit";
 import { attachmentDisposition, requireApiTenantContext } from "@/lib/tenant-context";
 
+const text = (max: number) => z.string().max(max);
+
 const tableBaseSchema = z.object({
-  title: z.string().min(1),
-  subtitle: z.string().optional(),
-  fileName: z.string().optional(),
+  title: text(160).min(1),
+  subtitle: text(300).optional(),
+  fileName: text(120).optional(),
   orientation: z.enum(["portrait", "landscape"]).optional(),
   paperSize: z.enum(["a4", "a5", "letter"]).optional(),
-  themeKey: z.string().optional(),
-  columns: z.array(z.string()).min(1),
-  rows: z.array(z.array(z.string())),
-  summaryLines: z.array(z.object({ label: z.string(), value: z.string() })).optional(),
+  themeKey: text(40).optional(),
+  columns: z.array(text(120)).min(1).max(40),
+  rows: z.array(z.array(text(500)).max(40)).max(5000),
+  summaryLines: z
+    .array(z.object({ label: text(120), value: text(200) }))
+    .max(20)
+    .optional(),
 });
 
 const pdfExportSchema = tableBaseSchema.extend({
@@ -29,24 +36,28 @@ const xlsxExportSchema = tableBaseSchema.extend({
 
 const pptxExportSchema = z.object({
   format: z.literal("pptx"),
-  periodLabel: z.string().min(1),
-  themeKey: z.string().optional(),
-  kpis: z.array(z.object({ label: z.string(), value: z.string() })),
-  slides: z.array(
-    z.object({
-      title: z.string(),
-      subtitle: z.string(),
-      metricValue: z.string(),
-      previousValue: z.string(),
-      comparison: z.array(
-        z.object({
-          period: z.string(),
-          current: z.number(),
-          previous: z.number(),
-        }),
-      ),
-    }),
-  ),
+  periodLabel: text(120).min(1),
+  themeKey: text(40).optional(),
+  kpis: z.array(z.object({ label: text(120), value: text(120) })).max(12),
+  slides: z
+    .array(
+      z.object({
+        title: text(160),
+        subtitle: text(300),
+        metricValue: text(120),
+        previousValue: text(120),
+        comparison: z
+          .array(
+            z.object({
+              period: text(60),
+              current: z.number().finite(),
+              previous: z.number().finite(),
+            }),
+          )
+          .max(36),
+      }),
+    )
+    .max(20),
 });
 
 const exportSchema = z.discriminatedUnion("format", [pdfExportSchema, xlsxExportSchema, pptxExportSchema]);
@@ -56,10 +67,13 @@ export async function POST(req: Request) {
   if (!guard.ok) return guard.response;
   const companyName = guard.ctx.tenant.name;
   const defaultTheme = guard.ctx.tenant.defaultTheme;
+  const limited = rateLimitResponse(RATE_LIMITS.export, guard.ctx.user.id);
+  if (limited) return limited;
 
   try {
-    const json = (await req.json()) as unknown;
-    const parsed = exportSchema.safeParse(json);
+    const body = await readJsonBody(req, 4 * 1024 * 1024);
+    if (!body.ok) return body.response;
+    const parsed = exportSchema.safeParse(body.data);
     if (!parsed.success) {
       return NextResponse.json({ error: "Geçersiz dışa aktarma isteği." }, { status: 400 });
     }

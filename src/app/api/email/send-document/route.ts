@@ -7,6 +7,8 @@ import { writeAuditLog } from "@/lib/audit";
 import { sendDocumentEmail } from "@/lib/email/mailer";
 import { escapeHtml } from "@/lib/email/templates";
 import { generateTablePdfBuffer } from "@/lib/exports/pdf-generator";
+import { readJsonBody } from "@/lib/http";
+import { RATE_LIMITS, rateLimitResponse } from "@/lib/rate-limit";
 import { requireApiTenantContext } from "@/lib/tenant-context";
 
 const emailDocSchema = z.object({
@@ -27,9 +29,13 @@ export async function POST(req: Request) {
   const guard = await requireApiTenantContext("report:read");
   if (!guard.ok) return guard.response;
   const { ctx } = guard;
+  const limited = rateLimitResponse(RATE_LIMITS.mail, ctx.user.id);
+  if (limited) return limited;
 
   try {
-    const parsed = emailDocSchema.safeParse(await req.json().catch(() => null));
+    const body = await readJsonBody(req, 4 * 1024 * 1024);
+    if (!body.ok) return body.response;
+    const parsed = emailDocSchema.safeParse(body.data);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "Geçersiz e-posta verisi." },

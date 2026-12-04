@@ -46,7 +46,7 @@ export default async function FinancePage() {
       prisma.expenseCategory.findMany({ where: { tenantId }, orderBy: { name: "asc" } }),
       prisma.counterparty.findMany({
         where: { tenantId, isActive: true },
-        select: { id: true, name: true },
+        select: { id: true, name: true, currency: true },
         orderBy: { name: "asc" },
       }),
       prisma.currencyRate.findMany({

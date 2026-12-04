@@ -7,11 +7,11 @@ import { z } from "zod";
 import {
   AuditAction,
   type ChequeDirection,
-  ChequeStatus,
   CurrencyRateSource,
   FinancialTxType,
   PaymentMethod,
 } from "@/generated/prisma/client";
+import { CHEQUE_ACTION_LABEL, registerCheque, transitionCheque } from "@/lib/accounting/cheques";
 import { AccountingError, revertPaymentOnInvoice } from "@/lib/accounting/invoice-posting";
 import { money } from "@/lib/accounting/money";
 import { adjustTreasury, pickAccount, sameAccount, type TreasuryAccount } from "@/lib/accounting/treasury";
@@ -52,7 +52,7 @@ const chequeSchema = z.object({
   dueDate: z.string().min(1, "Vade tarihi zorunludur."),
   amount: z.coerce.number().positive("Tutar sıfırdan büyük olmalıdır."),
   currency: z.enum(["TRY", "USD", "EUR"]),
-  counterpartyId: z.string().optional(),
+  counterpartyId: z.string().min(1, "Çekin cari hesabını seçiniz."),
   notes: z.string().optional(),
 });
 
@@ -222,6 +222,9 @@ export async function reverseFinancialTxAction(txId: string) {
       });
       if (!record) throw new Error("Hareket bulunamadı.");
       if (record.isReversed) throw new Error("Bu hareket zaten geri alınmış.");
+      if (record.chequeId) {
+        throw new AccountingError("Çek hareketleri Çek İşlemleri sekmesinden (karşılıksız / tahsil) yönetilir.");
+      }
 
       const amount = Number(record.amount);
 
@@ -335,63 +338,86 @@ export async function reverseFinancialTxAction(txId: string) {
   return { ok: true as const };
 }
 
-export async function createChequeAction(input: z.infer<typeof chequeSchema>) {
+export async function createChequeAction(input: z.input<typeof chequeSchema>) {
   const ctx = await requireTenantContext("finance:manage");
   const parsed = chequeSchema.safeParse(input);
   if (!parsed.success) {
     return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Geçersiz çek verisi." };
   }
+  const d = parsed.data;
 
-  await prisma.$transaction(async (tx) => {
-    const created = await tx.cheque.create({
-      data: {
+  try {
+    await prisma.$transaction(async (tx) => {
+      const cheque = await registerCheque(tx, {
         tenantId: ctx.tenant.id,
-        direction: parsed.data.direction as ChequeDirection,
-        chequeNumber: parsed.data.chequeNumber.trim(),
-        bankName: parsed.data.bankName.trim(),
-        dueDate: new Date(parsed.data.dueDate),
-        amount: parsed.data.amount,
-        currency: parsed.data.currency,
-        status: ChequeStatus.IN_PORTFOLIO,
-        counterpartyId: parsed.data.counterpartyId || null,
-        notes: parsed.data.notes?.trim() || null,
-      },
+        direction: d.direction as ChequeDirection,
+        chequeNumber: d.chequeNumber,
+        bankName: d.bankName,
+        dueDate: new Date(d.dueDate),
+        amount: d.amount,
+        currency: d.currency,
+        counterpartyId: d.counterpartyId,
+        notes: d.notes,
+      });
+      await writeAuditLogTx(tx, {
+        tenantId: ctx.tenant.id,
+        userId: ctx.user.id,
+        module: "finance",
+        action: AuditAction.CREATE,
+        recordId: cheque.id,
+        summary: `${d.direction === "PORTFOLIO" ? "Alınan" : "Verilen"} çek: ${cheque.chequeNumber} (${d.amount} ${d.currency})`,
+      });
     });
-    await writeAuditLogTx(tx, {
-      tenantId: ctx.tenant.id,
-      userId: ctx.user.id,
-      module: "finance",
-      action: AuditAction.CREATE,
-      recordId: created.id,
-      summary: `Yeni çek kaydı: ${created.chequeNumber} (${parsed.data.amount} ${created.currency})`,
-    });
-  });
+  } catch (err) {
+    return { ok: false as const, error: financeMessage(err, "Çek kaydedilemedi.") };
+  }
 
   revalidatePath("/dashboard/finance");
+  revalidatePath("/dashboard/crm");
   return { ok: true as const };
 }
 
-export async function updateChequeStatusAction(chequeId: string, status: ChequeStatus) {
-  const ctx = await requireTenantContext("finance:manage");
+const chequeTransitionSchema = z.object({
+  chequeId: z.string().min(1),
+  action: z.enum(["COLLECT", "ENDORSE", "BOUNCE", "PAY"]),
+  /** "cash:<id>" | "bank:<id>" */
+  account: z.string().optional(),
+  endorseToCounterpartyId: z.string().optional(),
+});
 
-  const cheque = await prisma.cheque.findFirst({ where: { id: chequeId, tenantId: ctx.tenant.id } });
-  if (!cheque) {
-    return { ok: false as const, error: "Çek kaydı bulunamadı." };
+/** Çek durum geçişi (tahsil, ciro, karşılıksız, ödeme) ve muhasebe etkileri. */
+export async function transitionChequeAction(input: z.input<typeof chequeTransitionSchema>) {
+  const ctx = await requireTenantContext("finance:manage");
+  const parsed = chequeTransitionSchema.safeParse(input);
+  if (!parsed.success) {
+    return { ok: false as const, error: parsed.error.issues[0]?.message ?? "Geçersiz çek işlemi." };
+  }
+  const d = parsed.data;
+  let account: TreasuryAccount | undefined;
+  if (d.account?.startsWith("cash:")) account = { kind: "cash", id: d.account.slice(5) };
+  else if (d.account?.startsWith("bank:")) account = { kind: "bank", id: d.account.slice(5) };
+
+  try {
+    await prisma.$transaction(async (tx) => {
+      const cheque = await transitionCheque(tx, ctx.tenant.id, d.chequeId, d.action, {
+        account,
+        endorseToCounterpartyId: d.endorseToCounterpartyId,
+      });
+      await writeAuditLogTx(tx, {
+        tenantId: ctx.tenant.id,
+        userId: ctx.user.id,
+        module: "finance",
+        action: AuditAction.UPDATE,
+        recordId: cheque.id,
+        summary: `${cheque.chequeNumber} nolu çek: ${CHEQUE_ACTION_LABEL[d.action]}`,
+      });
+    });
+  } catch (err) {
+    return { ok: false as const, error: financeMessage(err, "Çek işlemi kaydedilemedi.") };
   }
 
-  await prisma.$transaction(async (tx) => {
-    await tx.cheque.update({ where: { id: cheque.id, tenantId: ctx.tenant.id }, data: { status } });
-    await writeAuditLogTx(tx, {
-      tenantId: ctx.tenant.id,
-      userId: ctx.user.id,
-      module: "finance",
-      action: AuditAction.UPDATE,
-      recordId: cheque.id,
-      summary: `${cheque.chequeNumber} nolu çek durumu güncellendi: ${status}`,
-    });
-  });
-
   revalidatePath("/dashboard/finance");
+  revalidatePath("/dashboard/crm");
   return { ok: true as const };
 }
 

@@ -104,34 +104,35 @@ Karar: **Şablona sadık ölçek** (Studio Admin): sayfa başlığı 30px/400, b
 - AI serbest sorgu ancak PostgreSQL RLS kurulduktan sonra yeniden açılabilir
 - Yerel not: `.env` içindeki `BETTER_AUTH_URL`/`NEXT_PUBLIC_APP_URL` dev sunucusunun portuyla aynı olmalı (e-posta bağlantıları bu adresle üretilir)
 
-### FAZ 3 — Tenant modülleri: ön muhasebe işlevselliği 🔄 (3A büyük ölçüde tamam, 2026-12-04)
+### FAZ 3 — Tenant modülleri: ön muhasebe işlevselliği ✅ 3A tamam (2026-12-04)
 Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama · izin kontrolü · boş/yükleniyor/hata durumları · Türkçe sayı/tarih biçimi · audit log.
 
-**Muhasebe çekirdeği (`src/lib/accounting`) ✅** — 24 birim testi + gerçek DB'de geri alınan 16 adımlı duman testi (`npm run test:smoke`)
+**Muhasebe çekirdeği (`src/lib/accounting`) ✅** — 30 birim testi + gerçek DB'de geri alınan 23 adımlı duman testi (`npm run test:smoke`)
 - [x] `money.ts`: decimal.js-light, kuruş hassasiyeti, ROUND_HALF_UP (float yok)
 - [x] `invoice-calc.ts`: satır bazında yuvarlama, iskonto, KDV, **KDV tevkifatı** (x/10), ödenecek tutar, döviz → cari dövizi
 - [x] `invoice-posting.ts`: **GİB seri numarası** (FTR2026000000001, kilitli sayaç, reddedilen fatura numara tüketmez), stok hareketi + **eksi stok kontrolü**, cari bakiye, **fatura iptali** (tüm etkiler geri), tahsilat/ters kayıt kuralları
 - [x] `counterparty-ledger.ts`: tarih sıralı ekstre, yürüyen bakiye, **vade yaşlandırma**
 - [x] `treasury.ts`: kasa/banka döviz uyumu, **kasa eksiye düşmez**, tek kaynak/hedef virman
-- [x] `reporting.ts`: KDV hariç TL karşılığı net satış/alış, iadeler düşülmüş, kronolojik aylık seri
+- [x] `reporting.ts`: KDV hariç TL karşılığı net satış/alış, iadeler düşülmüş, kronolojik aylık seri, dönem karşılaştırma, KDV özeti
+- [x] `cheques.ts` + `cheque-rules.ts`: çek kaydı cariyi kapatır; müşteri çeki tahsil (kasa/banka) / ciro (tedarikçiye) / karşılıksız (alacak geri açılır), verilen çek bankadan ödeme / karşılıksız
 
 **3A — MVP**
 1. [x] **Firma & Ayarlar** — fatura serisi, eksi stok izni; faturalı firmada ana para birimi kilitli. *Kalan: logo yükleme (Faz 5'te sunucu depolaması ile)*
 2. [x] **Cari Hesaplar** — kart düzenleme/pasifleştirme, otomatik kod, VKN/TCKN kontrolü, doğru ekstre (cariye yansıyan tutar), yaşlandırma, carinin dövizinde tahsilat
 3. [x] **Stok & Hizmet** — kart düzenleme/pasifleştirme, tür geçiş kuralı, ondalık sayım, kritik stok
 4. [x] **Fatura** — satır bazında KDV/iskonto/tevkifat, alınan faturada belge no, kesilen faturada seri, dövizli fatura + kur, iptal, kalan tutar; teklif ve irsaliye yolları aynı çekirdekte
-5. [x] **Kasa, Banka** — virman ve hareketler hazine kurallarında. *Kalan: çek/senet akışının (tahsil, ciro, karşılıksız) çekirdeğe bağlanması*
+5. [x] **Kasa, Banka, Çek** — virman ve hareketler hazine kurallarında; çek portföyünde durum rozetleri ve Tahsil Et / Ciro Et / Karşılıksız / Ödendi işlemleri
 6. [x] **Giderler** — hazine kuralları, kategori sahipliği, hata yönetimi
-7. [~] **Kontrol Paneli** ✅ doğru KPI ve grafik. *Kalan: Patron Paneli ve Raporlar ekranlarının `reporting.ts`'e taşınması, KDV özeti raporu*
+7. [x] **Kontrol Paneli, Patron Paneli, Raporlar** — doğru KPI; tarih aralığı ve 1/3/6/12 ay dönem karşılaştırması gerçek veriden; Raporlar'da 12 aylık seri ve KDV özeti; kısayollar izne göre
 8. [x] **Kullanıcılar & Roller** — Faz 2'de (davet, rol, izinli menü)
 
-**Ekranda doğrulandı:** UI'dan tevkifatlı fatura kesildi (FTR2026000000001: 17.400 genel, 150 tevkifat, 17.250 ödenecek; stok 12→10, cari +17.250), cari ekstre/yaşlandırma, stok kartı kuralı, muhasebe ayarları, panel.
+**Ekranda doğrulandı:** UI'dan tevkifatlı fatura kesildi (FTR2026000000001: 17.400 genel, 150 tevkifat, 17.250 ödenecek; stok 12→10, cari +17.250), cari ekstre/yaşlandırma, stok kartı kuralı, muhasebe ayarları, panel, patron paneli, KDV özeti, profil; çek kaydı → tahsil (banka 150.000→155.000) ve ciro.
 
-**Kalan teknik borç (Faz 3 devamı)**
-- Patron paneli, raporlar, varlıklar, takvim, e-belge, İK, teklif/sevkiyat, üretim, roller ekranlarındaki ölü `dbReady`/“Önizleme Modu” dalları
-- Teklif/sipariş/irsaliye `create` çağrılarında istemciden gelen cari/ürün id'lerinin firma kapsamında doğrulanması (fatura yolu tamam)
-- Panel kısayol düğmelerinin izne göre gizlenmesi; profil ekranı hâlâ şablonun İngilizce mock verisi
-- Çek/senet akışı, KDV beyan özeti raporu
+**Faz 3'te kapatılanlar:** ölü `dbReady`/“Önizleme Modu” dalları temizlendi; teklif/sevkiyat/üretim/varlık `create` çağrılarında yabancı anahtarlar firma kapsamında doğrulanıyor; profil ekranı gerçek (ad, şifre, oturumlar); çek/senet akışı; KDV özeti.
+
+**Kalan (sonraki fazlara devredildi)**
+- Logo yükleme ve cari makbuz/mutabakat PDF'i → Faz 5 (sunucu depolaması)
+- Patron paneli pptx dışa aktarımı, 3B modüllerinin ekran cilası
 
 **3B — Yayın sonrası / plana bağlı (özellik bayrağıyla gizlenebilir)**
 - Teklif → Sipariş → İrsaliye zinciri (çekirdeğe bağlandı; ekran iyileştirmesi bekliyor)

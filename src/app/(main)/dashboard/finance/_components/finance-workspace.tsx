@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChequeStatus } from "@/generated/prisma/client";
+import { allowedChequeActions, CHEQUE_ACTION_LABEL, type ChequeAction } from "@/lib/accounting/cheque-rules";
 import { localIsoDate } from "@/lib/dates";
 
 import {
@@ -27,9 +28,9 @@ import {
   createFinancialTxAction,
   reverseFinancialTxAction,
   syncTcmbRatesAction,
-  updateChequeStatusAction,
   upsertManualRateAction,
 } from "./actions";
+import { ChequeActionDialog } from "./cheque-action-dialog";
 
 export interface CashRow {
   id: string;
@@ -97,7 +98,7 @@ interface FinanceWorkspaceProps {
   cheques: ChequeRow[];
   expenses: ExpenseRow[];
   expenseCategories: Array<{ id: string; name: string }>;
-  counterparties: Array<{ id: string; name: string }>;
+  counterparties: Array<{ id: string; name: string; currency: string }>;
   rates: RateRow[];
 }
 
@@ -162,6 +163,7 @@ export function FinanceWorkspace({
   const [chequeDue, setChequeDue] = useState(localIsoDate());
   const [chequeAmount, setChequeAmount] = useState("");
   const [chequeCounterparty, setChequeCounterparty] = useState("");
+  const [chequeTarget, setChequeTarget] = useState<{ cheque: ChequeRow; action: ChequeAction } | null>(null);
 
   const [expCatId, setExpCatId] = useState(expenseCategories[0]?.id ?? "");
   const [expTitle, setExpTitle] = useState("");
@@ -272,8 +274,8 @@ export function FinanceWorkspace({
         bankName: chequeBank,
         dueDate: chequeDue,
         amount: Number(chequeAmount),
-        currency: "TRY",
-        counterpartyId: chequeCounterparty || undefined,
+        currency: (counterparties.find((c) => c.id === chequeCounterparty)?.currency ?? "TRY") as "TRY" | "USD" | "EUR",
+        counterpartyId: chequeCounterparty,
       });
       if (!res.ok) {
         toast.error(res.error);
@@ -742,7 +744,9 @@ export function FinanceWorkspace({
           <Card>
             <CardHeader>
               <CardTitle>Yeni Çek Kaydı</CardTitle>
-              <CardDescription>Portföydeki müşteri çekleri veya verilen firma çeklerini takip edin.</CardDescription>
+              <CardDescription>
+                Alınan çek carinin alacağını, verilen çek tedarikçi borcunu kapatır. Döviz carinin dövizidir.
+              </CardDescription>
             </CardHeader>
             <CardContent>
               <form onSubmit={onAddCheque} className="grid grid-cols-1 gap-3 md:grid-cols-6">
@@ -773,12 +777,12 @@ export function FinanceWorkspace({
                 />
                 <Select value={chequeCounterparty} onValueChange={setChequeCounterparty}>
                   <SelectTrigger>
-                    <SelectValue placeholder="Cari (Opsiyonel)" />
+                    <SelectValue placeholder="Cari (zorunlu)" />
                   </SelectTrigger>
                   <SelectContent>
                     {counterparties.map((c) => (
                       <SelectItem key={c.id} value={c.id}>
-                        {c.name}
+                        {c.name} ({c.currency})
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -806,6 +810,7 @@ export function FinanceWorkspace({
                     <TableHead>Vade</TableHead>
                     <TableHead className="text-right">Tutar</TableHead>
                     <TableHead>Durum</TableHead>
+                    <TableHead className="text-right">İşlem</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -822,27 +827,22 @@ export function FinanceWorkspace({
                           <MoneyText amount={ch.amount} currency={ch.currency} />
                         </TableCell>
                         <TableCell>
-                          <Select
-                            value={ch.status}
-                            disabled={isPending}
-                            onValueChange={(v) => {
-                              startTransition(async () => {
-                                await updateChequeStatusAction(ch.id, v as ChequeStatus);
-                                toast.success("Çek durumu güncellendi.");
-                              });
-                            }}
-                          >
-                            <SelectTrigger size="sm" className="text-caption w-40">
-                              <StatusBadge label={meta.label} tone={meta.tone} />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {(Object.keys(CHEQUE_STATUS_META) as ChequeStatus[]).map((st) => (
-                                <SelectItem key={st} value={st} className="text-caption">
-                                  {CHEQUE_STATUS_META[st].label}
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
+                          <StatusBadge label={meta.label} tone={meta.tone} />
+                        </TableCell>
+                        <TableCell className="text-right whitespace-nowrap">
+                          {allowedChequeActions(ch.direction, ch.status).map((action) => (
+                            <Button
+                              key={action}
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className={action === "BOUNCE" ? "text-destructive" : undefined}
+                              disabled={isPending}
+                              onClick={() => setChequeTarget({ cheque: ch, action })}
+                            >
+                              {CHEQUE_ACTION_LABEL[action]}
+                            </Button>
+                          ))}
                         </TableCell>
                       </TableRow>
                     );
@@ -1056,6 +1056,14 @@ export function FinanceWorkspace({
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ChequeActionDialog
+        target={chequeTarget}
+        onClose={() => setChequeTarget(null)}
+        cashRegisters={cashRegisters}
+        bankAccounts={bankAccounts}
+        counterparties={counterparties}
+      />
     </div>
   );
 }

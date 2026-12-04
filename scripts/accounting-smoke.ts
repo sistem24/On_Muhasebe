@@ -4,6 +4,7 @@
  */
 import "dotenv/config";
 
+import { registerCheque, transitionCheque } from "../src/lib/accounting/cheques";
 import {
   AccountingError,
   applyPaymentToInvoice,
@@ -183,6 +184,64 @@ async function main() {
       await expectFail("Banka eksiye düşebilir ama döviz yine kontrol edilir", () =>
         adjustTreasury(tx, tenantId, { kind: "bank", id: usdBank.id }, dec(-5), "EUR"),
       );
+
+      // 8) Çek akışı: kayıt cariyi kapatır; tahsil bankaya girer; karşılıksız alacağı geri açar; verilen çek bankadan ödenir
+      const customer = await tx.counterparty.create({
+        data: { tenantId, code: "SMK-CQ", name: "Smoke Çek Müşteri", currency: "TRY", balance: 1000 },
+      });
+      const chq1 = await registerCheque(tx, {
+        tenantId,
+        direction: "PORTFOLIO",
+        chequeNumber: "CQ-1",
+        bankName: "Smoke Bank",
+        dueDate: new Date("2027-01-10"),
+        amount: 400,
+        currency: "TRY",
+        counterpartyId: customer.id,
+      });
+      const afterReceive = await tx.counterparty.findFirstOrThrow({ where: { id: customer.id, tenantId } });
+      check("Alınan çek cari alacağı kapatır (1000→600)", dec(afterReceive.balance).eq(600));
+      await transitionCheque(tx, tenantId, chq1.id, "COLLECT", { account: { kind: "bank", id: tryBank.id } });
+      const bankAfterCollect = await tx.bankAccount.findFirstOrThrow({ where: { id: tryBank.id, tenantId } });
+      check("Tahsil edilen çek bankaya girer (60→460)", dec(bankAfterCollect.balance).eq(460));
+      await expectFail("Tahsil edilmiş çek tekrar işlenemez", () => transitionCheque(tx, tenantId, chq1.id, "BOUNCE"));
+      const chq2 = await registerCheque(tx, {
+        tenantId,
+        direction: "PORTFOLIO",
+        chequeNumber: "CQ-2",
+        bankName: "Smoke Bank",
+        dueDate: new Date("2027-01-10"),
+        amount: 250,
+        currency: "TRY",
+        counterpartyId: customer.id,
+      });
+      await transitionCheque(tx, tenantId, chq2.id, "BOUNCE");
+      const afterBounce = await tx.counterparty.findFirstOrThrow({ where: { id: customer.id, tenantId } });
+      const reversed = await tx.financialTransaction.count({
+        where: { tenantId, chequeId: chq2.id, isReversed: true },
+      });
+      check(
+        "Karşılıksız çek alacağı geri açar ve kayıt hareketi ters sayılır",
+        dec(afterBounce.balance).eq(600) && reversed === 1,
+      );
+      const chq3 = await registerCheque(tx, {
+        tenantId,
+        direction: "GIVEN",
+        chequeNumber: "CQ-3",
+        bankName: "Smoke Bank",
+        dueDate: new Date("2027-01-10"),
+        amount: 100,
+        currency: "TRY",
+        counterpartyId: supplier.id,
+      });
+      const supplierAfterCheque = await tx.counterparty.findFirstOrThrow({ where: { id: supplier.id, tenantId } });
+      check("Verilen çek tedarikçi borcunu azaltır (−360→−260)", dec(supplierAfterCheque.balance).eq(-260));
+      await expectFail("Verilen çek ciro edilemez", () =>
+        transitionCheque(tx, tenantId, chq3.id, "ENDORSE", { endorseToCounterpartyId: customer.id }),
+      );
+      await transitionCheque(tx, tenantId, chq3.id, "PAY", { account: { kind: "bank", id: tryBank.id } });
+      const bankAfterPay = await tx.bankAccount.findFirstOrThrow({ where: { id: tryBank.id, tenantId } });
+      check("Verilen çek bankadan ödenir (460→360)", dec(bankAfterPay.balance).eq(360));
 
       throw new Rollback();
     });

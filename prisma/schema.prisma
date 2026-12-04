@@ -378,6 +378,7 @@ model FinancialTransaction {
   counterpartyId       String?         @map("counterparty_id")
   invoiceId            String?         @map("invoice_id")
   expenseId            String?         @map("expense_id")
+  chequeId             String?         @map("cheque_id")
   description          String?
   transactionDate      DateTime        @default(now()) @map("transaction_date")
   isReversed           Boolean         @default(false) @map("is_reversed")
@@ -391,6 +392,7 @@ model FinancialTransaction {
   counterparty       Counterparty? @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
   invoice            Invoice?      @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
   expense            Expense?      @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  cheque             Cheque?       @relation(fields: [chequeId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, transactionDate])
   @@index([tenantId, counterpartyId])
@@ -398,22 +400,27 @@ model FinancialTransaction {
 }
 
 model Cheque {
-  id             String          @id @default(cuid())
-  tenantId       String          @map("tenant_id")
-  direction      ChequeDirection
-  chequeNumber   String          @map("cheque_number")
-  bankName       String          @map("bank_name")
-  dueDate        DateTime        @map("due_date") @db.Date
-  amount         Decimal         @db.Decimal(18, 2)
-  currency       String          @default("TRY")
-  status         ChequeStatus    @default(IN_PORTFOLIO)
-  counterpartyId String?         @map("counterparty_id")
-  notes          String?
-  createdAt      DateTime        @default(now()) @map("created_at")
-  updatedAt      DateTime        @updatedAt @map("updated_at")
+  id                     String          @id @default(cuid())
+  tenantId               String          @map("tenant_id")
+  direction              ChequeDirection
+  chequeNumber           String          @map("cheque_number")
+  bankName               String          @map("bank_name")
+  dueDate                DateTime        @map("due_date") @db.Date
+  amount                 Decimal         @db.Decimal(18, 2)
+  currency               String          @default("TRY")
+  status                 ChequeStatus    @default(IN_PORTFOLIO)
+  counterpartyId         String?         @map("counterparty_id")
+  /// Ciro edilen cari (müşteri çeki tedarikçiye verildiğinde)
+  endorsedCounterpartyId String?         @map("endorsed_counterparty_id")
+  settledAt              DateTime?       @map("settled_at")
+  notes                  String?
+  createdAt              DateTime        @default(now()) @map("created_at")
+  updatedAt              DateTime        @updatedAt @map("updated_at")
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  counterparty Counterparty? @relation(fields: [counterpartyId], references: [id], onDelete: SetNull)
+  tenant               Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  counterparty         Counterparty?          @relation("ChequeOwner", fields: [counterpartyId], references: [id], onDelete: SetNull)
+  endorsedCounterparty Counterparty?          @relation("ChequeEndorsement", fields: [endorsedCounterpartyId], references: [id], onDelete: SetNull)
+  transactions         FinancialTransaction[]
 
   @@index([tenantId, dueDate, status])
   @@map("cheques")
@@ -492,7 +499,8 @@ model Counterparty {
 
   tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   transactions    FinancialTransaction[]
-  cheques         Cheque[]
+  cheques         Cheque[]                @relation("ChequeOwner")
+  endorsedCheques Cheque[]                @relation("ChequeEndorsement")
   reconciliations AccountReconciliation[]
   quotes          Quote[]
   orders          Order[]

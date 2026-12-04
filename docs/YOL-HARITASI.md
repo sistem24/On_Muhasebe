@@ -155,22 +155,22 @@ Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama �
 - Fatura listesi en yeni 40 kayıtla sınırlı: arama ve sayfalamalı fatura arşivi ekranı gerekli
 - Hız sınırı süreç içi: PM2 küme moduna geçilirse paylaşılan depoya taşınmalı
 
-### FAZ 5 — VPS’e yayın (≈1–2 gün)
-**Sunucu:** Ubuntu 24.04 LTS, en az 2 vCPU / 4 GB RAM / 40 GB SSD.
-- [ ] Sunucu sertleştirme: ayrı `deploy` kullanıcısı, SSH anahtarı, parola ile girişin kapatılması, `ufw` (22/80/443), `fail2ban`, otomatik güvenlik güncellemeleri
-- [ ] Kurulum: Node.js LTS (NodeSource veya `nvm`), PostgreSQL 18 (yalnızca localhost dinler), Nginx, Certbot, PM2
-- [ ] Veritabanı: ayrı DB kullanıcısı (en az yetki), güçlü parola
-- [ ] **AI sandbox rolü:** uygulama kullanıcısında CREATEROLE yoksa migration'dan önce süper kullanıcıyla
-  `CREATE ROLE onmuhasebe_ai_reader NOLOGIN NOINHERIT; GRANT onmuhasebe_ai_reader TO <app_user> WITH ADMIN OPTION;`
-  (yoksa migration uyarı verip atlar, AI hazır katalogla çalışır). Doğrulama: `npm run test:isolation`
-- [ ] Sunucu saat dilimi: PM2 ortamına `TZ=Europe/Istanbul` (tarih biçimleri sunucu saatine göre)
-- [ ] Uygulama: `/var/www/onmuhasebe` altında `releases/<tarih>` + `current` sembolik bağı (anında geri alma)
-- [ ] `deploy/deploy.sh`: `git fetch` → `npm ci` → `prisma migrate deploy` → `next build` → `pm2 reload` (kesintisiz)
-- [ ] GitHub Actions: `main`’e push → lint + typecheck + build → SSH ile `deploy.sh` (sırlar GitHub Secrets’ta; `.env` yalnız sunucuda)
-- [ ] Nginx: HTTPS, HTTP→HTTPS, gzip/brotli, statik önbellek, `client_max_body_size`, alt alan adları
-- [ ] Yedekleme: her gece `pg_dump` + 14 gün saklama + sunucu dışına kopya (ör. S3 uyumlu depolama); **geri yükleme testi**
-- [ ] İzleme: PM2 log rotasyonu, UptimeRobot/benzeri sağlık kontrolü (`/api/health`), hata bildirimi
-- [ ] Önce **staging** (ör. `test.ornek.com`), sonra production
+### FAZ 5 — VPS'e yayın ✅ kapalı ön yayın (2026-12-04)
+**Sunucu:** Hostinger KVM 4 `srv2202924` (2.24.159.39, Ubuntu 26.04.1), **ortak**: santiyepro / ustaservis / opusemlak ile.
+Kurulum ve işletim: `ops/vps/README.md`. PM2 yerine sunucunun mevcut düzeni (systemd) kullanıldı.
+- [x] DNS: `@` A → 2.24.159.39 (TTL 300), `www` CNAME → kök
+- [x] Ayrı kullanıcı `onmuhasebe`, ayrı PostgreSQL 18 kümesi (127.0.0.1:5440), roller migrator / runtime / ai_reader
+- [x] Uygulamaya özel Node 26.13.1 (`/opt/onmuhasebe-node`, SHA-256 doğrulamalı), standalone paket, systemd `onmuhasebe@uretim` (127.0.0.1:3032)
+- [x] Let's Encrypt (kök + www, otomatik yenileme), Nginx: HTTP→HTTPS, www→kök, statik önbellek, **korumalı ön yayın** (parola + IP izin listesi + noindex)
+- [x] Yayın: `sudo onmuhasebe-yayin uretim` — paket → yedek → migration + seed → geçiş → sağlık, başarısızsa otomatik geri dönüş; `--geri`
+- [x] Gece yedeği 04:15 (14 gece + 8 pazar) + geri yükleme denemesi (49 tablo eşleşti), 5 dk izleme, `/api/health`
+- [x] İlk yayın a899b7a: 6 migration, AI sandbox yetkileri, sistem izinleri; komşu projelerin sağlığı değişmedi (200)
+
+**Herkese açmadan önce (kullanıcı)**
+- [ ] `/etc/onmuhasebe/uretim.env`: `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `IZLEME_EPOSTA`, `LEGAL_*` (+ isteğe bağlı `GEMINI_API_KEY`), sonra `sudo onmuhasebe-yayin uretim`
+- [ ] SPF kaydı (`v=spf1 -all`) e-posta sağlayıcısını içerecek şekilde güncellenmeli; DKIM/DMARC sağlayıcı yönergesiyle
+- [ ] Yasal metinlerin hukuki incelemesi, ardından `kurulum-2-uygulama.sh muhasebecim.pro acik`
+- [ ] Sunucu dışı yedek (komşu projelerdeki age + rclone + S3 düzeni) — açık risk
 
 ### FAZ 6 — Landing (tenant nihai hâle geldikten sonra) (≈3–4 gün)
 Şablonun `(external)` yapısı ve görsel dili korunarak:

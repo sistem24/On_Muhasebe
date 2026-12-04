@@ -61,9 +61,13 @@ sudo bash /tmp/onmuhasebe-kurulum/kurulum-2-uygulama.sh muhasebecim.pro korumali
 ```
 Sonraki çalıştırmalar depodaki kopyayla: `sudo bash /srv/onmuhasebe/uretim/repo/ops/vps/kurulum-2-uygulama.sh muhasebecim.pro`.
 
-**6. Sırlar** (kullanıcı; asistan görmez): `sudo nano /etc/onmuhasebe/uretim.env` → `SMTP_USER`, `SMTP_PASS` (SenderTR), `MAIL_FROM`
-(doğrulanmış alan adından), `IZLEME_EPOSTA`, `LEGAL_ENTITY_NAME`, `LEGAL_ENTITY_ADDRESS`, `LEGAL_CONTACT_EMAIL`; isteğe bağlı
-`GEMINI_API_KEY`. Üretimde e-posta doğrulaması zorunlu olduğundan SMTP olmadan yeni kayıt tamamlanamaz.
+**6. Sırlar** (kullanıcı; asistan görmez) — `ayar.sh` ile, sırlar gizli sorulur:
+`sudo bash /srv/onmuhasebe/uretim/repo/ops/vps/ayar.sh SMTP_PASS` (aynı biçimde `IZLEME_EPOSTA`, `LEGAL_*`, isteğe bağlı `GEMINI_API_KEY`).
+E-posta: **Mailgun (EU)**, gönderim alan adı `mg.muhasebecim.pro` (SPF + DKIM `mta._domainkey.mg` + MX + `email.mg` CNAME doğrulandı),
+SMTP `smtp.eu.mailgun.org:587`, kullanıcı `bildirim@mg.muhasebecim.pro`, gönderen `OnMuhasebe <bildirim@muhasebecim.pro>`.
+Kök SPF `v=spf1 include:mailgun.org ~all`, DMARC `p=none` (DKIM hizalı gönderim birkaç hafta sorunsuzsa `quarantine`'e çekilir).
+Parola değişince: Mailgun → Domain settings → SMTP Credentials → Reset Password → `ayar.sh SMTP_PASS` → `sudo onmuhasebe-izle uretim --dene`
+→ `sudo onmuhasebe-yayin uretim` (uygulama ayarı açılışta okur). Üretimde e-posta doğrulaması zorunlu; SMTP olmadan yeni kayıt tamamlanamaz.
 
 **7. İlk yayın ve denetimler** (asistan yapabilir — sınırlı sudo):
 ```bash

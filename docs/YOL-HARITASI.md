@@ -167,8 +167,9 @@ Kurulum ve işletim: `ops/vps/README.md`. PM2 yerine sunucunun mevcut düzeni (s
 - [x] İlk yayın a899b7a: 6 migration, AI sandbox yetkileri, sistem izinleri; komşu projelerin sağlığı değişmedi (200)
 
 **Herkese açmadan önce (kullanıcı)**
-- [ ] `/etc/onmuhasebe/uretim.env`: `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM`, `IZLEME_EPOSTA`, `LEGAL_*` (+ isteğe bağlı `GEMINI_API_KEY`), sonra `sudo onmuhasebe-yayin uretim`
-- [ ] SPF kaydı (`v=spf1 -all`) e-posta sağlayıcısını içerecek şekilde güncellenmeli; DKIM/DMARC sağlayıcı yönergesiyle
+- [x] E-posta: Mailgun EU (`mg.muhasebecim.pro` doğrulandı), SMTP + izleme e-postası tanımlı, deneme e-postası gönderildi
+- [ ] `LEGAL_*` (+ isteğe bağlı `GEMINI_API_KEY`) `ayar.sh` ile, sonra `sudo onmuhasebe-yayin uretim`
+- [x] DNS: kök SPF `include:mailgun.org`, DMARC `p=none`; Mailgun SPF/DKIM/MX/CNAME `mg` alt alan adında
 - [ ] Yasal metinlerin hukuki incelemesi, ardından `kurulum-2-uygulama.sh muhasebecim.pro acik`
 - [ ] Sunucu dışı yedek (komşu projelerdeki age + rclone + S3 düzeni) — açık risk
 

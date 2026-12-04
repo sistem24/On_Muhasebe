@@ -73,7 +73,7 @@ ensure HOSTNAME 127.0.0.1
 ensure BETTER_AUTH_URL "https://$DOMAIN"
 ensure NEXT_PUBLIC_APP_URL "https://$DOMAIN"
 ensure MAIL_FROM "\"OnMuhasebe <bildirim@$DOMAIN>\""
-ensure SMTP_HOST smtp.sendertr.com
+ensure SMTP_HOST smtp.eu.mailgun.org
 ensure SMTP_PORT 587
 ensure SMTP_SECURE false
 ensure SMTP_USER ""

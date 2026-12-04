@@ -38,7 +38,12 @@ eposta() {   # $1 konu, standart girdi gövde
     printf '%s\n' "$govde" | sed 's/$/\r/'
   } > "$msg"
   rc=0
-  printf 'user = "%s:%s"\n' "$(val SMTP_USER)" "$(val SMTP_PASS)" |
+  # ayar.sh tırnaklı yazdığı değerde " karakterini \" olarak saklar: önce geri çevrilir. curl ayar dosyasında tırnak içi
+  # değerde \ ve " kaçışlanmalıdır (parolada bulunabilir).
+  local cu cpw
+  kacis() { sed -e 's/\\"/"/g' -e 's/\\/\\\\/g' -e 's/"/\\"/g'; }
+  cu="$(val SMTP_USER | kacis)"; cpw="$(val SMTP_PASS | kacis)"
+  printf 'user = "%s:%s"\n' "$cu" "$cpw" |
     curl -sS --max-time 30 --ssl-reqd "smtp://$(val SMTP_HOST):$(val SMTP_PORT)" -K - \
          --mail-from "$from" --mail-rcpt "$ALICI" --upload-file "$msg" || rc=$?
   rm -f "$msg"; return "$rc"

@@ -8,6 +8,7 @@ const MESSAGES: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "Bu e-posta adresiyle kayıtlı bir hesap zaten var.",
   PASSWORD_TOO_SHORT: "Şifre en az 8 karakter olmalıdır.",
   PASSWORD_TOO_LONG: "Şifre çok uzun.",
+  LEGAL_ACCEPTANCE_REQUIRED: "Devam etmek için Kullanım Koşulları ve KVKK Aydınlatma Metni'ni okuduğunuzu onaylayın.",
   INVALID_TOKEN: "Bağlantının süresi dolmuş ya da daha önce kullanılmış. Lütfen yeni bir bağlantı isteyin.",
   TOKEN_EXPIRED: "Bağlantının süresi dolmuş. Lütfen yeni bir bağlantı isteyin.",
   FAILED_TO_CREATE_SESSION: "Hesabınız pasif durumda. Firma yöneticinizle iletişime geçin.",

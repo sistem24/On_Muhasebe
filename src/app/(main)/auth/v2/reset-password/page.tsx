@@ -29,7 +29,7 @@ export default async function ResetPasswordPage({
       }
       aside={{ prompt: "Şifrenizi hatırladınız mı?", label: "Giriş Yap", href: "/auth/v2/login" }}
     >
-      <ResetPasswordForm token={token ?? null} error={error ?? null} />
+      <ResetPasswordForm token={token ?? null} error={error ?? null} isInvite={isInvite} />
     </AuthPageFrame>
   );
 }

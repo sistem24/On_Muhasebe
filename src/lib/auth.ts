@@ -1,9 +1,10 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
-import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { APP_CONFIG } from "@/config/app-config";
+import { LEGAL_ACCEPT_HEADER, LEGAL_ACCEPTANCE_ERROR_CODE, LEGAL_VERSION } from "@/config/legal";
 import { recordAuthEvent } from "@/lib/audit";
 import { isMailConfigured, sendMail } from "@/lib/email/mailer";
 import { renderActionEmail } from "@/lib/email/templates";
@@ -121,9 +122,28 @@ export const auth = betterAuth({
         defaultValue: true,
         input: false,
       },
+      legalAcceptedAt: {
+        type: "date",
+        required: false,
+        input: false,
+      },
+      legalVersion: {
+        type: "string",
+        required: false,
+        input: false,
+      },
     },
   },
   databaseHooks: {
+    user: {
+      create: {
+        // Kayıt formunda yasal metinlerin okunduğu beyanı (hooks.before'da zorunlu tutulur) kullanıcıya işlenir.
+        before: async (user, context) => {
+          if (context?.path !== "/sign-up/email") return;
+          return { data: { ...user, legalAcceptedAt: new Date(), legalVersion: LEGAL_VERSION } };
+        },
+      },
+    },
     session: {
       create: {
         // Pasifleştirilmiş kullanıcı yeni oturum açamaz.
@@ -141,6 +161,39 @@ export const auth = betterAuth({
     },
   },
   hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const accepted = ctx.headers?.get(LEGAL_ACCEPT_HEADER) === LEGAL_VERSION;
+      if (ctx.path === "/sign-up/email" && !accepted) {
+        throw new APIError("BAD_REQUEST", { code: LEGAL_ACCEPTANCE_ERROR_CODE, message: LEGAL_ACCEPTANCE_ERROR_CODE });
+      }
+      if (ctx.path === "/reset-password") {
+        // Davetle gelen (henüz şifresi olmayan) kullanıcı şifre belirlerken metinleri onaylamak zorundadır.
+        const token = typeof ctx.body?.token === "string" ? ctx.body.token : ctx.query?.token;
+        if (typeof token !== "string" || token === "") return;
+        const verification = await prismaUnscoped.verification.findFirst({
+          where: { identifier: `reset-password:${token}` },
+          select: { value: true },
+        });
+        if (!verification) return;
+        const user = await prismaUnscoped.user.findUnique({
+          where: { id: verification.value },
+          select: { id: true, legalAcceptedAt: true, _count: { select: { accounts: true } } },
+        });
+        if (!user) return;
+        if (!user.legalAcceptedAt && user._count.accounts === 0 && !accepted) {
+          throw new APIError("BAD_REQUEST", {
+            code: LEGAL_ACCEPTANCE_ERROR_CODE,
+            message: LEGAL_ACCEPTANCE_ERROR_CODE,
+          });
+        }
+        if (accepted && !user.legalAcceptedAt) {
+          await prismaUnscoped.user.update({
+            where: { id: user.id },
+            data: { legalAcceptedAt: new Date(), legalVersion: LEGAL_VERSION },
+          });
+        }
+      }
+    }),
     after: createAuthMiddleware(async (ctx) => {
       if (ctx.context.returned instanceof Error) return;
       if (ctx.path === "/change-password" || ctx.path === "/revoke-other-sessions" || ctx.path === "/revoke-sessions") {

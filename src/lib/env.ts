@@ -30,6 +30,13 @@ const serverEnvSchema = z.object({
   SMTP_USER: optionalString,
   SMTP_PASS: optionalString,
   GEMINI_API_KEY: optionalString,
+  /** KVKK veri sorumlusu kimliği (Aydınlatma Metni ve Kullanım Koşulları'nda gösterilir) */
+  LEGAL_ENTITY_NAME: optionalString,
+  LEGAL_ENTITY_ADDRESS: optionalString,
+  LEGAL_CONTACT_EMAIL: z.preprocess(
+    (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
+    z.email("LEGAL_CONTACT_EMAIL geçerli bir e-posta olmalıdır.").optional(),
+  ),
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

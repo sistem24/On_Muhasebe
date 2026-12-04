@@ -81,4 +81,5 @@ export const RATE_LIMITS = {
   mail: { name: "mail", limit: 10, windowMs: 10 * 60_000 },
   export: { name: "export", limit: 30, windowMs: 60_000 },
   import: { name: "import", limit: 5, windowMs: 10 * 60_000 },
+  privacyRequest: { name: "privacy-request", limit: 3, windowMs: 24 * 60 * 60_000 },
 } satisfies Record<string, RateLimitRule>;

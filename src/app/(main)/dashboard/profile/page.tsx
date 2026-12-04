@@ -50,7 +50,14 @@ export default async function ProfilePage() {
     // tenant-scope-scan: ok — oturum kullanıcısının kendi kaydı
     prisma.user.findUnique({
       where: { id: ctx.user.id },
-      select: { name: true, email: true, emailVerified: true, createdAt: true },
+      select: {
+        name: true,
+        email: true,
+        emailVerified: true,
+        createdAt: true,
+        legalAcceptedAt: true,
+        legalVersion: true,
+      },
     }),
     prismaUnscoped.session.findMany({
       where: { userId: ctx.user.id, expiresAt: { gt: new Date() } },
@@ -68,6 +75,8 @@ export default async function ProfilePage() {
         memberSince: user ? fmtDateTime(user.createdAt) : "",
         roleName: ctx.user.roleName,
         tenantName: ctx.tenant.name,
+        legalAcceptedAt: user?.legalAcceptedAt ? fmtDateTime(user.legalAcceptedAt) : null,
+        legalVersion: user?.legalVersion ?? null,
       }}
       sessions={sessions.map((s) => ({
         id: s.id,

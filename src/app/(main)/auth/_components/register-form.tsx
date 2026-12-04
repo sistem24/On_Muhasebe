@@ -17,6 +17,7 @@ import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
 
 import { FormTextField } from "./form-text-field";
+import { LegalAcceptanceField, legalAcceptanceFetchOptions, legalAcceptanceSchema } from "./legal-acceptance-field";
 import { PENDING_COMPANY_KEY } from "./pending-company";
 
 const formSchema = z
@@ -26,6 +27,7 @@ const formSchema = z
     email: z.email({ message: "Geçerli bir e-posta adresi giriniz." }),
     password: z.string().min(8, { message: "Şifre en az 8 karakter olmalıdır." }).max(128),
     confirmPassword: z.string(),
+    legalAccepted: legalAcceptanceSchema,
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: "Şifreler eşleşmiyor.",
@@ -41,7 +43,14 @@ export function RegisterForm() {
 
   const form = useForm<RegisterValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { companyName: "", name: "", email: "", password: "", confirmPassword: "" },
+    defaultValues: {
+      companyName: "",
+      name: "",
+      email: "",
+      password: "",
+      confirmPassword: "",
+      legalAccepted: false,
+    },
   });
 
   async function onSubmit(data: RegisterValues) {
@@ -55,6 +64,7 @@ export function RegisterForm() {
         email: data.email,
         password: data.password,
         callbackURL: "/onboarding",
+        fetchOptions: legalAcceptanceFetchOptions,
       });
 
       if (signUp.error) {
@@ -136,6 +146,7 @@ export function RegisterForm() {
           placeholder="••••••••"
           autoComplete="new-password"
         />
+        <LegalAcceptanceField control={form.control} name="legalAccepted" id="register-legal" />
       </FieldGroup>
       <Button className="w-full" type="submit" disabled={submitting}>
         {submitting ? <Loader2 className="size-4 animate-spin" /> : null}

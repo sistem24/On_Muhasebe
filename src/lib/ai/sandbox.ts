@@ -4,7 +4,7 @@ import { env } from "@/lib/env";
 import { hasPermission, type PermissionCode } from "@/lib/rbac";
 
 /**
- * AI serbest sorgu sandbox'ı (bkz. prisma/migrations/20261205000000_ai_sandbox).
+ * AI serbest sorgu sandbox'ı (bkz. prisma/migrations/20261204060000_ai_sandbox).
  * Her istekte, sonunda mutlaka ROLLBACK edilen bir transaction içinde firmaya ait geçici görünümler kurulur ve
  * sorgu yetkisiz `onmuhasebe_ai_reader` rolüyle çalıştırılır. Görünümler commit edilmediği için başka oturumlar
  * tarafından görülemez; firma kimliği görünüm tanımına sabittir.

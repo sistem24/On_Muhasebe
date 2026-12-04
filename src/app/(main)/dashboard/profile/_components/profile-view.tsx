@@ -20,6 +20,8 @@ import { authClient } from "@/lib/auth-client";
 import { authErrorMessage } from "@/lib/auth-errors";
 import { getInitials } from "@/lib/utils";
 
+import { PrivacyCard } from "./privacy-card";
+
 interface ProfileViewProps {
   user: {
     name: string;
@@ -28,6 +30,8 @@ interface ProfileViewProps {
     memberSince: string;
     roleName: string;
     tenantName: string;
+    legalAcceptedAt: string | null;
+    legalVersion: string | null;
   };
   sessions: { id: string; device: string; ipAddress: string; lastActive: string; isCurrent: boolean }[];
 }
@@ -247,6 +251,8 @@ export function ProfileView({ user, sessions }: ProfileViewProps) {
           </Table>
         </CardContent>
       </Card>
+
+      <PrivacyCard legalAcceptedAt={user.legalAcceptedAt} legalVersion={user.legalVersion} />
     </div>
   );
 }

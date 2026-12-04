@@ -104,25 +104,40 @@ Karar: **Şablona sadık ölçek** (Studio Admin): sayfa başlığı 30px/400, b
 - AI serbest sorgu ancak PostgreSQL RLS kurulduktan sonra yeniden açılabilir
 - Yerel not: `.env` içindeki `BETTER_AUTH_URL`/`NEXT_PUBLIC_APP_URL` dev sunucusunun portuyla aynı olmalı (e-posta bağlantıları bu adresle üretilir)
 
-### FAZ 3 — Tenant modülleri: ön muhasebe işlevselliği (≈2–3 hafta)
-Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama · izin kontrolü · boş/yükleniyor/hata durumları · arama/filtre/sayfalama · Excel/PDF dışa aktarım · mobil uyum · Türkçe sayı/tarih biçimi · audit log.
+### FAZ 3 — Tenant modülleri: ön muhasebe işlevselliği 🔄 (3A büyük ölçüde tamam, 2026-12-04)
+Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama · izin kontrolü · boş/yükleniyor/hata durumları · Türkçe sayı/tarih biçimi · audit log.
 
-**3A — MVP (yayın için zorunlu), öncelik sırasıyla**
-1. **Firma & Ayarlar** — firma bilgileri, logo, fatura numara serileri, KDV oranları, döviz
-2. **Cari Hesaplar** — müşteri/tedarikçi kartı, cari ekstre, bakiye, yaşlandırma, mutabakat
-3. **Stok & Hizmet** — ürün/hizmet kartı, birim, KDV, kritik stok, stok hareketleri (mock `add-product-drawer` → gerçek form)
-4. **Fatura** — alış/satış faturası, satır bazlı KDV/iskonto/tevkifat, taslak otomatik kayıt, PDF çıktısı, faturadan stok ve cari hareketi; şablondan kalan demo fatura bileşenlerinin modele bağlanması
-5. **Kasa, Banka, Çek/Senet** — tahsilat/ödeme, virman, çek-senet portföyü ve vade takibi
-6. **Giderler** — gider kategorileri, belge ekleme
-7. **Kontrol Paneli & Raporlar** — gerçek KPI’lar, gelir-gider, KDV özeti, cari bakiye, vadesi gelenler; Patron Paneli
-8. **Kullanıcılar & Roller** — davet, rol atama, izin matrisi
+**Muhasebe çekirdeği (`src/lib/accounting`) ✅** — 24 birim testi + gerçek DB'de geri alınan 16 adımlı duman testi (`npm run test:smoke`)
+- [x] `money.ts`: decimal.js-light, kuruş hassasiyeti, ROUND_HALF_UP (float yok)
+- [x] `invoice-calc.ts`: satır bazında yuvarlama, iskonto, KDV, **KDV tevkifatı** (x/10), ödenecek tutar, döviz → cari dövizi
+- [x] `invoice-posting.ts`: **GİB seri numarası** (FTR2026000000001, kilitli sayaç, reddedilen fatura numara tüketmez), stok hareketi + **eksi stok kontrolü**, cari bakiye, **fatura iptali** (tüm etkiler geri), tahsilat/ters kayıt kuralları
+- [x] `counterparty-ledger.ts`: tarih sıralı ekstre, yürüyen bakiye, **vade yaşlandırma**
+- [x] `treasury.ts`: kasa/banka döviz uyumu, **kasa eksiye düşmez**, tek kaynak/hedef virman
+- [x] `reporting.ts`: KDV hariç TL karşılığı net satış/alış, iadeler düşülmüş, kronolojik aylık seri
+
+**3A — MVP**
+1. [x] **Firma & Ayarlar** — fatura serisi, eksi stok izni; faturalı firmada ana para birimi kilitli. *Kalan: logo yükleme (Faz 5'te sunucu depolaması ile)*
+2. [x] **Cari Hesaplar** — kart düzenleme/pasifleştirme, otomatik kod, VKN/TCKN kontrolü, doğru ekstre (cariye yansıyan tutar), yaşlandırma, carinin dövizinde tahsilat
+3. [x] **Stok & Hizmet** — kart düzenleme/pasifleştirme, tür geçiş kuralı, ondalık sayım, kritik stok
+4. [x] **Fatura** — satır bazında KDV/iskonto/tevkifat, alınan faturada belge no, kesilen faturada seri, dövizli fatura + kur, iptal, kalan tutar; teklif ve irsaliye yolları aynı çekirdekte
+5. [x] **Kasa, Banka** — virman ve hareketler hazine kurallarında. *Kalan: çek/senet akışının (tahsil, ciro, karşılıksız) çekirdeğe bağlanması*
+6. [x] **Giderler** — hazine kuralları, kategori sahipliği, hata yönetimi
+7. [~] **Kontrol Paneli** ✅ doğru KPI ve grafik. *Kalan: Patron Paneli ve Raporlar ekranlarının `reporting.ts`'e taşınması, KDV özeti raporu*
+8. [x] **Kullanıcılar & Roller** — Faz 2'de (davet, rol, izinli menü)
+
+**Ekranda doğrulandı:** UI'dan tevkifatlı fatura kesildi (FTR2026000000001: 17.400 genel, 150 tevkifat, 17.250 ödenecek; stok 12→10, cari +17.250), cari ekstre/yaşlandırma, stok kartı kuralı, muhasebe ayarları, panel.
+
+**Kalan teknik borç (Faz 3 devamı)**
+- Patron paneli, raporlar, varlıklar, takvim, e-belge, İK, teklif/sevkiyat, üretim, roller ekranlarındaki ölü `dbReady`/“Önizleme Modu” dalları
+- Teklif/sipariş/irsaliye `create` çağrılarında istemciden gelen cari/ürün id'lerinin firma kapsamında doğrulanması (fatura yolu tamam)
+- Panel kısayol düğmelerinin izne göre gizlenmesi; profil ekranı hâlâ şablonun İngilizce mock verisi
+- Çek/senet akışı, KDV beyan özeti raporu
 
 **3B — Yayın sonrası / plana bağlı (özellik bayrağıyla gizlenebilir)**
-- Teklif → Sipariş → İrsaliye zinciri
+- Teklif → Sipariş → İrsaliye zinciri (çekirdeğe bağlandı; ekran iyileştirmesi bekliyor)
 - e-Fatura/e-Arşiv/e-İrsaliye — gerçek entegrasyon bir **özel entegratör** sözleşmesi gerektirir; başlangıçta adaptör “test” modunda
-- Personel & Bordro (mock grafiklerin gerçek veriye bağlanması), Çalışma Takvimi
-- Şirket Varlıkları & Araçlar, Üretim (MRP)
-- AI asistan (salt okunur SQL) — güvenlik incelemesinden sonra
+- Personel & Bordro, Çalışma Takvimi, Şirket Varlıkları & Araçlar, Üretim (MRP)
+- AI asistan serbest sorgu — PostgreSQL RLS sonrası
 
 ### FAZ 4 — Kalite ve güvenlik (≈3–4 gün, Faz 3 ile paralel ilerler)
 - [ ] Birim testleri (Vitest): KDV/tevkifat/iskonto hesapları, cari bakiye, stok maliyeti

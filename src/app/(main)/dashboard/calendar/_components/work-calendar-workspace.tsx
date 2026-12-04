@@ -14,6 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { localIsoDate } from "@/lib/dates";
 
 import { createHolidayAction, deleteHolidayAction, updateWorkScheduleAction } from "./actions";
 
@@ -52,7 +53,7 @@ export function WorkCalendarWorkspace({ schedule, holidays }: WorkCalendarWorksp
   const [breakMinutes, setBreakMinutes] = useState(String(schedule.breakMinutes));
   const [overtimeMultiplier, setOvertimeMultiplier] = useState(String(schedule.overtimeMultiplier));
 
-  const [holidayDate, setHolidayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [holidayDate, setHolidayDate] = useState(localIsoDate());
   const [holidayName, setHolidayName] = useState("");
   const [isFullDay, setIsFullDay] = useState(true);
 

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { ChequeStatus } from "@/generated/prisma/client";
+import { localIsoDate } from "@/lib/dates";
 
 import {
   createBankAccountAction,
@@ -158,14 +159,14 @@ export function FinanceWorkspace({
   const [chequeDir, setChequeDir] = useState<"PORTFOLIO" | "GIVEN">("PORTFOLIO");
   const [chequeNo, setChequeNo] = useState("");
   const [chequeBank, setChequeBank] = useState("");
-  const [chequeDue, setChequeDue] = useState(new Date().toISOString().slice(0, 10));
+  const [chequeDue, setChequeDue] = useState(localIsoDate());
   const [chequeAmount, setChequeAmount] = useState("");
   const [chequeCounterparty, setChequeCounterparty] = useState("");
 
   const [expCatId, setExpCatId] = useState(expenseCategories[0]?.id ?? "");
   const [expTitle, setExpTitle] = useState("");
   const [expAmount, setExpAmount] = useState("");
-  const [expDate, setExpDate] = useState(new Date().toISOString().slice(0, 10));
+  const [expDate, setExpDate] = useState(localIsoDate());
   const [expMethod, setExpMethod] = useState<"CASH" | "EFT_WIRE" | "CREDIT_CARD">("CASH");
   const [expCashId, setExpCashId] = useState(cashRegisters[0]?.id ?? "");
   const [expBankId, setExpBankId] = useState(bankAccounts[0]?.id ?? "");

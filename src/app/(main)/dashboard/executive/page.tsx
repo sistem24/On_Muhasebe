@@ -1,101 +1,67 @@
 import type { Metadata } from "next";
 
 import { APP_CONFIG } from "@/config/app-config";
+import { type DecimalValue, dec, money } from "@/lib/accounting/money";
+import { buildMonthFacts } from "@/lib/accounting/reporting";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
 
-import { ExecutivePulseView, type PulseSlide } from "./_components/executive-pulse-view";
+import { ExecutivePulseView } from "./_components/executive-pulse-view";
 
 export const metadata: Metadata = {
   title: `Patron Paneli (Firmanın Nabzı) | ${APP_CONFIG.name}`,
-  description: "Üst yönetim finansal göstergeleri ve canlı interaktif sunum modu.",
+  description: "Üst yönetim finansal göstergeleri, dönemsel karşılaştırma ve canlı interaktif sunum modu.",
   alternates: { canonical: "/dashboard/executive" },
 };
 
 export default async function ExecutivePage() {
   const ctx = await requireTenantContext("dashboard:read");
-
   const tenantId = ctx.tenant.id;
-  const in30Days = new Date(Date.now() + 30 * 86400000);
   const now = new Date();
+  const in30Days = new Date(now.getTime() + 30 * 86400000);
+  const since = new Date(now.getFullYear(), now.getMonth() - 35, 1);
 
   const [cash, bank, cheques, overdueInvoices, invoices, expenses, counterparties] = await Promise.all([
-    prisma.cashRegister.findMany({ where: { tenantId, isActive: true } }),
-    prisma.bankAccount.findMany({ where: { tenantId, isActive: true } }),
+    prisma.cashRegister.findMany({ where: { tenantId, isActive: true, currency: "TRY" }, select: { balance: true } }),
+    prisma.bankAccount.findMany({ where: { tenantId, isActive: true, currency: "TRY" }, select: { balance: true } }),
     prisma.cheque.findMany({
-      where: { tenantId, direction: "GIVEN", status: "IN_PORTFOLIO", dueDate: { lte: in30Days } },
+      where: { tenantId, direction: "GIVEN", status: "IN_PORTFOLIO", currency: "TRY", dueDate: { lte: in30Days } },
+      select: { amount: true },
     }),
     prisma.invoice.findMany({
       where: { tenantId, type: "SALES", status: { in: ["POSTED", "PARTIAL_PAID"] }, dueDate: { lt: now } },
+      select: { payableTotal: true, paidAmount: true, exchangeRate: true },
     }),
-    prisma.invoice.findMany({ where: { tenantId, status: { not: "CANCELLED" } } }),
-    prisma.expense.findMany({ where: { tenantId } }),
-    prisma.counterparty.findMany({ where: { tenantId, isActive: true } }),
+    prisma.invoice.findMany({
+      where: { tenantId, status: { notIn: ["CANCELLED", "DRAFT"] }, issueDate: { gte: since } },
+      select: { type: true, status: true, issueDate: true, subtotal: true, discountTotal: true, exchangeRate: true },
+    }),
+    prisma.expense.findMany({
+      where: { tenantId, expenseDate: { gte: since } },
+      select: { expenseDate: true, amount: true, currency: true },
+    }),
+    prisma.counterparty.findMany({ where: { tenantId, isActive: true, currency: "TRY" }, select: { balance: true } }),
   ]);
 
-  const cashBalance = cash.reduce((s, c) => s + Number(c.balance), 0);
-  const bankBalance = bank.reduce((s, b) => s + Number(b.balance), 0);
-  const chequesDue30Days = cheques.reduce((s, ch) => s + Number(ch.amount), 0);
-  const overdueReceivables = overdueInvoices.reduce(
-    (s, inv) => s + (Number(inv.grandTotal) - Number(inv.paidAmount)),
-    0,
+  const sum = (values: { toString(): string }[]) =>
+    values.reduce<DecimalValue>((acc, v) => acc.plus(dec(v.toString())), dec(0));
+
+  // Vadesi geçen alacak: kalan ödenecek tutarın TL karşılığı (tevkifat düşülmüş).
+  const overdueReceivables = overdueInvoices.reduce<DecimalValue>(
+    (acc, inv) => acc.plus(money(dec(inv.payableTotal).minus(dec(inv.paidAmount)).times(dec(inv.exchangeRate)))),
+    dec(0),
   );
-
-  const netSales = invoices
-    .filter((i) => i.type === "SALES")
-    .reduce((s, i) => s + Number(i.subtotal) - Number(i.discountTotal), 0);
-  const netPurchases = invoices
-    .filter((i) => i.type === "PURCHASE")
-    .reduce((s, i) => s + Number(i.subtotal) - Number(i.discountTotal), 0);
-  const totalExpenses = expenses.reduce((s, e) => s + Number(e.amount), 0);
-  const netCari = counterparties.reduce((s, c) => s + Number(c.balance), 0);
-
-  const slides: PulseSlide[] = [
-    {
-      id: "gross-profit",
-      title: "Brüt Kâr Özeti",
-      subtitle: "KDV hariç satışlardan alış maliyetleri düşülerek hesaplanan ön brüt kâr.",
-      metricValue: netSales - netPurchases,
-      previousValue: (netSales - netPurchases) * 0.88,
-      comparison: [
-        { period: "Aktif Dönem", current: netSales - netPurchases, previous: (netSales - netPurchases) * 0.88 },
-      ],
-    },
-    {
-      id: "net-sales",
-      title: "KDV Hariç Satışlar",
-      subtitle: "Onaylı satış faturalarının KDV hariç net toplamı.",
-      metricValue: netSales,
-      previousValue: netSales * 0.9,
-      comparison: [{ period: "Aktif Dönem", current: netSales, previous: netSales * 0.9 }],
-    },
-    {
-      id: "expenses",
-      title: "Şirket Giderleri",
-      subtitle: "Toplam operasyonel giderler.",
-      metricValue: totalExpenses,
-      previousValue: totalExpenses * 1.05,
-      comparison: [{ period: "Aktif Dönem", current: totalExpenses, previous: totalExpenses * 1.05 }],
-    },
-    {
-      id: "cari-balance",
-      title: "Cari Hesap Dengesi",
-      subtitle: "Tüm müşteri ve tedarikçi net bakiye toplamı.",
-      metricValue: netCari,
-      previousValue: netCari * 0.92,
-      comparison: [{ period: "Aktif Dönem", current: netCari, previous: netCari * 0.92 }],
-    },
-  ];
 
   return (
     <ExecutivePulseView
       data={{
         tenantName: ctx.tenant.name,
-        cashBalance,
-        bankBalance,
-        chequesDue30Days,
-        overdueReceivables,
-        slides,
+        cashBalance: sum(cash.map((c) => c.balance)).toNumber(),
+        bankBalance: sum(bank.map((b) => b.balance)).toNumber(),
+        chequesDue30Days: sum(cheques.map((c) => c.amount)).toNumber(),
+        overdueReceivables: overdueReceivables.toNumber(),
+        netCounterpartyBalance: sum(counterparties.map((c) => c.balance)).toNumber(),
+        facts: buildMonthFacts(invoices, expenses, 36, now),
       }}
     />
   );

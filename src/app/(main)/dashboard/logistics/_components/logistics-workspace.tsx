@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { OrderStatus, QuoteStatus, TradeDirection, WaybillStatus } from "@/generated/prisma/client";
+import { localIsoDate } from "@/lib/dates";
 
 import {
   convertQuoteToInvoiceAction,
@@ -108,7 +109,7 @@ export function LogisticsWorkspace({ counterparties, products, quotes, orders, w
   const [quoteQty, setQuoteQty] = useState("1");
   const [quoteCost, setQuoteCost] = useState(String(products[0]?.purchasePrice ?? 0));
   const [quotePrice, setQuotePrice] = useState(String(products[0]?.salePrice ?? 0));
-  const [quoteValid, setQuoteValid] = useState(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+  const [quoteValid, setQuoteValid] = useState(localIsoDate(new Date(Date.now() + 14 * 86400000)));
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
 
   const [orderNo, setOrderNo] = useState(
@@ -152,7 +153,7 @@ export function LogisticsWorkspace({ counterparties, products, quotes, orders, w
       const res = await createQuoteAction({
         quoteNumber: quoteNo,
         counterpartyId: quoteCp,
-        issueDate: new Date().toISOString().slice(0, 10),
+        issueDate: localIsoDate(),
         validUntil: quoteValid,
         items: [
           {
@@ -202,7 +203,7 @@ export function LogisticsWorkspace({ counterparties, products, quotes, orders, w
         orderNumber: orderNo,
         direction: orderDir,
         counterpartyId: orderCp,
-        orderDate: new Date().toISOString().slice(0, 10),
+        orderDate: localIsoDate(),
         productId: orderProduct,
         quantity: Number(orderQty),
         unitPrice: Number(orderPrice),
@@ -223,7 +224,7 @@ export function LogisticsWorkspace({ counterparties, products, quotes, orders, w
         waybillNumber: wbNo,
         direction: wbDir,
         counterpartyId: wbCp,
-        issueDate: new Date().toISOString().slice(0, 10),
+        issueDate: localIsoDate(),
         productId: wbProduct,
         shippedQty: Number(wbQty),
         unitPrice: Number(wbPrice),

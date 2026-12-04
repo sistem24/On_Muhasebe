@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AttendanceStatus, EmployeePaymentType, LeaveType } from "@/generated/prisma/client";
+import { localIsoDate } from "@/lib/dates";
 
 import {
   createEmployeeAction,
@@ -96,27 +97,27 @@ export function HrWorkspace({
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [title, setTitle] = useState("");
-  const [hireDate, setHireDate] = useState(new Date().toISOString().slice(0, 10));
+  const [hireDate, setHireDate] = useState(localIsoDate());
   const [netSalary, setNetSalary] = useState("35000");
   const [carryOver, setCarryOver] = useState("0");
 
   const [payEmpId, setPayEmpId] = useState(employees[0]?.id ?? "");
   const [payType, setPayType] = useState<EmployeePaymentType>("SALARY");
   const [payAmount, setPayAmount] = useState(String(employees[0]?.netSalary ?? 0));
-  const [payDate, setPayDate] = useState(new Date().toISOString().slice(0, 10));
+  const [payDate, setPayDate] = useState(localIsoDate());
   const [payMethod, setPayMethod] = useState<"CASH" | "EFT_WIRE" | "CREDIT_CARD">("EFT_WIRE");
   const [payCashId, setPayCashId] = useState(cashRegisters[0]?.id ?? "");
   const [payBankId, setPayBankId] = useState(bankAccounts[0]?.id ?? "");
 
-  const [attDate, setAttDate] = useState(new Date().toISOString().slice(0, 10));
+  const [attDate, setAttDate] = useState(localIsoDate());
   const [attStatus, setAttStatus] = useState<AttendanceStatus>("WORKED");
   const [attHours, setAttHours] = useState("8");
   const [attOvertime, setAttOvertime] = useState("0");
   const [selectedMonth, setSelectedMonth] = useState(new Date().toISOString().slice(0, 7));
 
   const [leaveEmpId, setLeaveEmpId] = useState(employees[0]?.id ?? "");
-  const [leaveStart, setLeaveStart] = useState(new Date().toISOString().slice(0, 10));
-  const [leaveEnd, setLeaveEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [leaveStart, setLeaveStart] = useState(localIsoDate());
+  const [leaveEnd, setLeaveEnd] = useState(localIsoDate());
   const [leaveDays, setLeaveDays] = useState("1");
   const [leaveType, setLeaveType] = useState<LeaveType>("ANNUAL");
 

@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type { AssetAssignmentAction, AssetStatus } from "@/generated/prisma/client";
+import { localIsoDate } from "@/lib/dates";
 
 import {
   createAssetAction,
@@ -92,7 +93,7 @@ export function AssetsWorkspace({ vehicles, maintenances, assets, assignmentLogs
   const [inspectionDue, setInspectionDue] = useState("");
 
   const [mVehicleId, setMVehicleId] = useState(vehicles[0]?.id ?? "");
-  const [mDate, setMDate] = useState(new Date().toISOString().slice(0, 10));
+  const [mDate, setMDate] = useState(localIsoDate());
   const [mKm, setMKm] = useState("0");
   const [mCost, setMCost] = useState("0");
   const [mProvider, setMProvider] = useState("");

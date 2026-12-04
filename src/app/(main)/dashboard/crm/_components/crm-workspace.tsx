@@ -18,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildStatement } from "@/lib/accounting/counterparty-ledger";
+import { localIsoDate } from "@/lib/dates";
 
 import { createCounterpartyAction, createCounterpartySettlementAction, createReconciliationAction } from "./actions";
 import { AgingCard } from "./aging-card";
@@ -145,8 +146,8 @@ export function CrmWorkspace({
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
 
   const [reconCpId, setReconCpId] = useState(counterparties[0]?.id ?? "");
-  const [reconStart, setReconStart] = useState(new Date(new Date().getFullYear(), 0, 1).toISOString().slice(0, 10));
-  const [reconEnd, setReconEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [reconStart, setReconStart] = useState(localIsoDate(new Date(new Date().getFullYear(), 0, 1)));
+  const [reconEnd, setReconEnd] = useState(localIsoDate());
   const [reconReported, setReconReported] = useState("0");
   const [reconDoc, setReconDoc] = useState("");
   const [reconStatus, setReconStatus] = useState<"PENDING" | "MATCHED" | "DISPUTED">("MATCHED");

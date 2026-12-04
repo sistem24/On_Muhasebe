@@ -1,15 +1,21 @@
 "use client";
 
-import { BarChart3, Layers, ListChecks } from "lucide-react";
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { BarChart3, Layers, ListChecks, Receipt } from "lucide-react";
+import { Area, AreaChart, CartesianGrid, XAxis, YAxis } from "recharts";
 
 import { ExportToolbar } from "@/components/shared/export-toolbar";
 import { MoneyText } from "@/components/shared/money-text";
 import { PageHeader } from "@/components/shared/page-header";
 import { StatusBadge } from "@/components/shared/status-badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+
+const PROFIT_CHART_CONFIG = {
+  revenue: { label: "Net satış", color: "var(--chart-1)" },
+  netProfit: { label: "Net ön kâr", color: "var(--chart-2)" },
+} satisfies ChartConfig;
 
 export interface MonthlyProfitRow {
   month: string;
@@ -34,8 +40,17 @@ export interface AllOperationRow {
   amount: number;
 }
 
+export interface VatRow {
+  month: string;
+  outputVat: number;
+  inputVat: number;
+  reverseChargeVat: number;
+  net: number;
+}
+
 export interface ReportsCenterData {
   monthlyProfit: MonthlyProfitRow[];
+  vatRows: VatRow[];
   distributions: TransactionDistributionRow[];
   operations: AllOperationRow[];
   stockValuation: number;
@@ -89,6 +104,10 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
             <Layers className="size-3.5" />
             İşlem Türü Dağılımı
           </TabsTrigger>
+          <TabsTrigger value="vat" className="gap-1.5">
+            <Receipt className="size-3.5" />
+            KDV Özeti
+          </TabsTrigger>
           <TabsTrigger value="operations" className="gap-1.5">
             <ListChecks className="size-3.5" />
             Tüm İşlem Listesi
@@ -99,39 +118,39 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
           <Card>
             <CardHeader>
               <CardTitle>12 Aylık Ön Kâr / Zarar Eğrisi</CardTitle>
-              <CardDescription>Aylık satış hasılatı, satılan mal maliyeti (SMM) ve net kâr trendi.</CardDescription>
+              <CardDescription>
+                Son 12 ay; KDV hariç, TL karşılığı. Ön kâr = net satış − net alış − giderler (stok değişimi dahil
+                değildir).
+              </CardDescription>
             </CardHeader>
-            <CardContent className="h-72">
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={data.monthlyProfit}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-                  <XAxis dataKey="month" stroke="var(--muted-foreground)" fontSize={12} />
-                  <YAxis stroke="var(--muted-foreground)" fontSize={12} />
-                  <Tooltip
-                    contentStyle={{
-                      backgroundColor: "var(--popover)",
-                      borderColor: "var(--border)",
-                      color: "var(--popover-foreground)",
-                    }}
+            <CardContent>
+              <ChartContainer config={PROFIT_CHART_CONFIG} className="h-72 w-full">
+                <AreaChart data={data.monthlyProfit} accessibilityLayer>
+                  <CartesianGrid vertical={false} />
+                  <XAxis dataKey="month" tickLine={false} axisLine={false} tickMargin={8} />
+                  <YAxis
+                    tickLine={false}
+                    axisLine={false}
+                    width={64}
+                    tickFormatter={(v: number) => new Intl.NumberFormat("tr-TR", { notation: "compact" }).format(v)}
                   />
+                  <ChartTooltip content={<ChartTooltipContent />} />
                   <Area
                     type="monotone"
                     dataKey="revenue"
-                    name="Satış"
-                    stroke="var(--chart-1)"
-                    fill="var(--chart-1)"
+                    stroke="var(--color-revenue)"
+                    fill="var(--color-revenue)"
                     fillOpacity={0.18}
                   />
                   <Area
                     type="monotone"
                     dataKey="netProfit"
-                    name="Net Ön Kâr"
-                    stroke="var(--chart-2)"
-                    fill="var(--chart-2)"
+                    stroke="var(--color-netProfit)"
+                    fill="var(--color-netProfit)"
                     fillOpacity={0.22}
                   />
                 </AreaChart>
-              </ResponsiveContainer>
+              </ChartContainer>
             </CardContent>
           </Card>
 
@@ -208,6 +227,64 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
                       <TableCell className="text-right font-mono tabular-nums">{dist.count}</TableCell>
                       <TableCell className="text-right">
                         <MoneyText amount={dist.totalAmount} />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="vat">
+          <Card>
+            <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle>Aylık KDV Özeti</CardTitle>
+                <CardDescription>
+                  Ön bilgi amaçlıdır, beyanname yerine geçmez: önceki dönem devri, istisnalar ve özel matrahlar dahil
+                  değildir. Tevkifatlı satışlarda alıcının beyan ettiği kısım hesaplanan KDV&apos;ye eklenmez.
+                </CardDescription>
+              </div>
+              <ExportToolbar
+                title="Aylık KDV Özeti"
+                fileName="kdv-ozeti"
+                columns={["Ay", "Hesaplanan KDV", "İndirilecek KDV", "2 No'lu KDV", "Ödenecek / (Devreden)"]}
+                rows={data.vatRows.map((r) => [
+                  r.month,
+                  r.outputVat.toFixed(2),
+                  r.inputVat.toFixed(2),
+                  r.reverseChargeVat.toFixed(2),
+                  r.net.toFixed(2),
+                ])}
+              />
+            </CardHeader>
+            <CardContent>
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Ay</TableHead>
+                    <TableHead className="text-right">Hesaplanan KDV</TableHead>
+                    <TableHead className="text-right">İndirilecek KDV</TableHead>
+                    <TableHead className="text-right">2 No&apos;lu KDV (sorumlu)</TableHead>
+                    <TableHead className="text-right">Ödenecek / (Devreden)</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.vatRows.map((r) => (
+                    <TableRow key={r.month}>
+                      <TableCell className="font-medium">{r.month}</TableCell>
+                      <TableCell className="text-right">
+                        <MoneyText amount={r.outputVat} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <MoneyText amount={r.inputVat} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <MoneyText amount={r.reverseChargeVat} />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <MoneyText amount={r.net} />
                       </TableCell>
                     </TableRow>
                   ))}

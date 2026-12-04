@@ -1,9 +1,14 @@
 import type { ReactNode } from "react";
 
 import { Command } from "lucide-react";
+import type { Metadata } from "next";
 
 import { Separator } from "@/components/ui/separator";
 import { APP_CONFIG } from "@/config/app-config";
+import { PRIVATE_AREA_METADATA } from "@/lib/seo/metadata";
+
+/** Kimlik doğrulama ekranları indekslenmez. */
+export const metadata: Metadata = PRIVATE_AREA_METADATA;
 
 export default function Layout({ children }: Readonly<{ children: ReactNode }>) {
   return (

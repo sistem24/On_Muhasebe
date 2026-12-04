@@ -1,15 +1,21 @@
 import type { Metadata } from "next";
 
-import { APP_CONFIG } from "@/config/app-config";
+import { LEGAL_MODIFIED_TIME } from "@/config/legal";
+import { SEO } from "@/config/seo";
+import { createPageMetadata } from "@/lib/seo/metadata";
 
 import { LegalDocument, type LegalSection } from "../_components/legal-document";
 import { legalEntity } from "../_components/legal-entity";
 
-export const metadata: Metadata = {
-  title: `KVKK Aydınlatma Metni | ${APP_CONFIG.name}`,
-  description: "6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında aydınlatma metni.",
-  alternates: { canonical: "/yasal/aydinlatma-metni" },
-};
+export const metadata: Metadata = createPageMetadata({
+  title: "KVKK Aydınlatma Metni",
+  description:
+    "6698 sayılı KVKK kapsamında kişisel verilerin hangi amaçla, hangi hukuki sebeple işlendiği, aktarımı, saklama süresi ve haklarınız.",
+  path: SEO.routes.privacy,
+  keywords: ["KVKK aydınlatma metni", "kişisel verilerin korunması", "veri sorumlusu", "muhasebe yazılımı KVKK"],
+  type: "article",
+  modifiedTime: LEGAL_MODIFIED_TIME,
+});
 
 export default function PrivacyNoticePage() {
   const entity = legalEntity();
@@ -154,6 +160,7 @@ export default function PrivacyNoticePage() {
     <LegalDocument
       title="KVKK Aydınlatma Metni"
       description="Kişisel verilerinizin hangi amaçla, hangi hukuki sebeple işlendiği ve haklarınız."
+      path={SEO.routes.privacy}
       sections={sections}
     />
   );

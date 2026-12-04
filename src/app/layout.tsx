@@ -1,10 +1,12 @@
 import type { ReactNode } from "react";
 
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { APP_CONFIG } from "@/config/app-config";
+import { absoluteUrl, SEO } from "@/config/seo";
+import { env } from "@/lib/env";
 import { fontVars } from "@/lib/fonts/registry";
 import { PREFERENCE_DEFAULTS } from "@/lib/preferences/preferences-config";
 import { ThemeBootScript } from "@/scripts/theme-boot";
@@ -12,16 +14,79 @@ import { PreferencesStoreProvider } from "@/stores/preferences/preferences-provi
 
 import "./globals.css";
 
+/**
+ * Kök meta verisi. Başlık şablonu bilinçli olarak kullanılmaz: sayfa başlıkları marka adını
+ * kendi içinde taşır (ör. "Kontrol Paneli | OnMuhasebe SaaS"). Landing ve yasal sayfalar
+ * `createPageMetadata` ile kendi canonical/OG alanlarını üretir.
+ */
 export const metadata: Metadata = {
   metadataBase: new URL(APP_CONFIG.url),
-  applicationName: APP_CONFIG.name,
-  title: APP_CONFIG.meta.title,
-  description: APP_CONFIG.meta.description,
+  applicationName: SEO.siteName,
+  title: { default: SEO.homeTitle },
+  description: SEO.description,
+  keywords: [...SEO.keywords],
+  authors: [{ name: SEO.siteName, url: absoluteUrl("/") }],
+  creator: SEO.siteName,
+  publisher: SEO.siteName,
+  category: "İşletme yazılımı",
+  classification: "Ön muhasebe, finans, stok ve fatura yönetimi",
+  referrer: "strict-origin-when-cross-origin",
+  formatDetection: { telephone: false, email: false, address: false },
   openGraph: {
     type: "website",
-    siteName: APP_CONFIG.name,
-    locale: "tr_TR",
+    siteName: SEO.siteName,
+    locale: SEO.locale,
+    url: absoluteUrl("/"),
+    title: SEO.homeTitle,
+    description: SEO.description,
+    images: [
+      {
+        url: absoluteUrl(SEO.ogImage.path),
+        width: SEO.ogImage.width,
+        height: SEO.ogImage.height,
+        alt: SEO.ogImage.alt,
+      },
+    ],
   },
+  twitter: {
+    card: "summary_large_image",
+    title: SEO.homeTitle,
+    description: SEO.description,
+    images: [absoluteUrl(SEO.ogImage.path)],
+  },
+  robots: env.SEO_BLOCK_INDEXING
+    ? { index: false, follow: false, nocache: true }
+    : {
+        index: true,
+        follow: true,
+        googleBot: {
+          index: true,
+          follow: true,
+          "max-image-preview": "large",
+          "max-snippet": -1,
+          "max-video-preview": -1,
+        },
+      },
+  appleWebApp: {
+    capable: true,
+    title: SEO.shortName,
+    statusBarStyle: "default",
+  },
+  verification: {
+    ...(env.GOOGLE_SITE_VERIFICATION ? { google: env.GOOGLE_SITE_VERIFICATION } : {}),
+    ...(env.YANDEX_VERIFICATION ? { yandex: env.YANDEX_VERIFICATION } : {}),
+    ...(env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": env.BING_SITE_VERIFICATION } } : {}),
+  },
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  colorScheme: "light dark",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
 };
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {

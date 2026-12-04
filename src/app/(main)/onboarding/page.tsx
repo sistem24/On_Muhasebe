@@ -11,7 +11,7 @@ import { OnboardingForm } from "./_components/onboarding-form";
 export const metadata: Metadata = {
   title: `Firma Kurulumu | ${APP_CONFIG.name}`,
   description: "Firmanızın unvan, vergi ve iletişim bilgilerini girerek hesabınızı hazırlayın.",
-  robots: { index: false },
+  robots: { index: false, follow: false, nocache: true },
 };
 
 export default async function OnboardingPage() {

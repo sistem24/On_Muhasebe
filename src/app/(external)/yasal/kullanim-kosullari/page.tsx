@@ -2,17 +2,22 @@ import Link from "next/link";
 
 import type { Metadata } from "next";
 
-import { APP_CONFIG } from "@/config/app-config";
-import { LEGAL_ROUTES } from "@/config/legal";
+import { LEGAL_MODIFIED_TIME, LEGAL_ROUTES } from "@/config/legal";
+import { SEO } from "@/config/seo";
+import { createPageMetadata } from "@/lib/seo/metadata";
 
 import { LegalDocument, type LegalSection } from "../_components/legal-document";
 import { legalEntity } from "../_components/legal-entity";
 
-export const metadata: Metadata = {
-  title: `Kullanım Koşulları | ${APP_CONFIG.name}`,
-  description: "Platformun kullanımına ilişkin koşullar.",
-  alternates: { canonical: "/yasal/kullanim-kosullari" },
-};
+export const metadata: Metadata = createPageMetadata({
+  title: "Kullanım Koşulları",
+  description:
+    "Platformun kullanımına ilişkin taraflar, hizmetin niteliği, abonelik, veri sorumluluğu, fikri mülkiyet ve sorumluluk koşulları.",
+  path: SEO.routes.terms,
+  keywords: ["kullanım koşulları", "ön muhasebe yazılımı sözleşmesi", "SaaS kullanım koşulları"],
+  type: "article",
+  modifiedTime: LEGAL_MODIFIED_TIME,
+});
 
 export default function TermsPage() {
   const entity = legalEntity();
@@ -106,6 +111,7 @@ export default function TermsPage() {
     <LegalDocument
       title="Kullanım Koşulları"
       description="Platformu kullanırken geçerli olan kurallar ve sorumluluklar."
+      path={SEO.routes.terms}
       sections={sections}
     />
   );

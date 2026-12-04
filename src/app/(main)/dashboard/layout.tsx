@@ -5,12 +5,14 @@ import { redirect } from "next/navigation";
 
 import { cn } from "cn";
 import { Building2, Phone } from "lucide-react";
+import type { Metadata } from "next";
 
 import { AppSidebar } from "@/app/(main)/dashboard/_components/sidebar/app-sidebar";
 import { Separator } from "@/components/ui/separator";
 import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { navItemsWithoutPermission } from "@/lib/rbac";
+import { PRIVATE_AREA_METADATA } from "@/lib/seo/metadata";
 import { getSessionContext } from "@/lib/tenant-context";
 import { getPreference } from "@/server/server-actions";
 
@@ -20,6 +22,12 @@ import { LayoutControls } from "./_components/header/layout-controls";
 import { QuickActionsMenu } from "./_components/header/quick-actions-menu";
 import { SearchDialog } from "./_components/header/search-dialog";
 import { ThemeSwitcher } from "./_components/header/theme-switcher";
+
+/**
+ * Panel ekranları oturum gerektirir; arama motorlarına kapalıdır.
+ * Sayfa bazlı meta veriler başlık/açıklama ekler, indeksleme kuralını buradan devralır.
+ */
+export const metadata: Metadata = PRIVATE_AREA_METADATA;
 
 export default async function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const cookieStore = await cookies();

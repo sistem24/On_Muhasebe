@@ -37,6 +37,16 @@ const serverEnvSchema = z.object({
     (value) => (typeof value === "string" && value.trim() === "" ? undefined : value),
     z.email("LEGAL_CONTACT_EMAIL geçerli bir e-posta olmalıdır.").optional(),
   ),
+  /** --- SEO --- */
+  /** Ön yayın / kapalı beta sırasında siteyi arama motorlarına kapatır (robots + meta noindex). */
+  SEO_BLOCK_INDEXING: z
+    .enum(["true", "false"])
+    .default("false")
+    .transform((value) => value === "true"),
+  /** Search Console / Bing Webmaster / Yandex Webmaster doğrulama kodları (opsiyonel). */
+  GOOGLE_SITE_VERIFICATION: optionalString,
+  YANDEX_VERIFICATION: optionalString,
+  BING_SITE_VERIFICATION: optionalString,
 });
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;

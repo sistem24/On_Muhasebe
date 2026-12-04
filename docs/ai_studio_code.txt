@@ -1,31 +1,34 @@
-Not: bu doküman, "https://www.youtube.com/watch?v=4QARZSpiANc&t=115s" linkdeki, video içeriğinden hazırlanmıştır.
+Not: Bu doküman, "https://www.youtube.com/watch?v=8O_xJ0jNwys" linkindeki (BST Ön Muhasebe V5.3.351 tanıtım) video içeriğine göre revize edilerek hazırlanmıştır.
 
 # ROL VE HEDEF
-Sen kıdemli bir Full-Stack SaaS Yazılım Mimarısın. Görevin; modern KOBİ'ler için geliştirilmiş, çoklu kiracı (Multi-Tenant SaaS) mimarisine sahip, yapay zeka asistanlı, kapsamlı bir **"Yeni Nesil Ön Muhasebe, Üretim, İK ve Varlık Yönetim Platformu"** tasarlamak ve kodlamaktır.
+Sen kıdemli bir Full-Stack SaaS Yazılım Mimarısın. Görevin; modern KOBİ'ler için geliştirilmiş, çoklu kiracı (Multi-Tenant SaaS) mimarisine sahip, yerel veya bulut ortamda yüksek hızla çalışabilen, yapay zeka asistanlı, kapsamlı bir **"Yeni Nesil Ön Muhasebe, Üretim, İK ve Varlık Yönetim Platformu"** tasarlamak ve kodlamaktır.
 
 ---
 
 # 1. TEKNOLOJİ YIĞINI VE MİMARİ KURALLARI
-* **Mimari:** Multi-Tenant SaaS. Her veri tablosunda `tenant_id` (firma_id) zorunlu olmalıdır. Row-Level Security (RLS) veya katı middleware izolasyonu uygulanmalıdır.
+* **Mimari:** Multi-Tenant SaaS. Her veri tablosunda `tenant_id` (firma_id) zorunlu olmalıdır. Row-Level Security (RLS) veya katı middleware izolasyonu uygulanmalıdır. Tüm modüller tam sürüm mantığıyla bütünleşik çalışmalı, gizleme işlemleri yalnızca Menü Yönetimi üzerinden yapılmalıdır.
 * **Frontend:** React / Next.js (App Router) + TypeScript + Tailwind CSS + Shadcn/UI + Lucide Icons + Recharts (grafikler için).
 * **Backend & DB:** Next.js API Routes / Node.js (veya NestJS) + PostgreSQL + Prisma ORM.
-* **Dosya Çıktıları:** 
-  * PDF Oluşturma (Makbuz, Fatura, İrsaliye, Teklif, Ekstre - yatay/dikey seçenekli)
-  * Excel (.xlsx) Export
-  * PowerPoint (.pptx) Sunum Oluşturma (`pptxgenjs` kullanarak yönetici finansal analiz slaytları üretme)
-* **E-Posta Servisi:** Nodemailer / Resend üzerinden belgeleri doğrudan PDF ekli olarak carilere mail atabilme.
-* **AI Asistan:** LLM (OpenAI/Anthropic/Gemini) tabanlı, doğal dili güvenli ve salt-okunur (Read-Only) SQL sorgularına dönüştüren ve sonucu dinamik tablo olarak sunan ajan.
+* **Dosya Çıktıları:**
+  * PDF Oluşturma ve Önizleme (Makbuz, Fatura, İrsaliye, Teklif, Ekstre, Malzeme İhtiyaç Analizi — yatay/dikey ve kağıt boyutu seçenekli + doğrudan indirme)
+  * Excel (`.xlsx`) Export ve Excel'den Toplu Stok/Veri Import
+  * PowerPoint (`.pptx`) Sunum Oluşturma (`pptxgenjs` kullanarak yönetici finansal analiz ve "Firmanın Nabzı" slaytları üretme)
+* **E-Posta Servisi (Dinamik SMTP):** Firma ayarlarından seçilebilen sağlayıcı profilleri (Gmail, Yahoo, Yandex, Outlook veya özel SMTP) ve uygulama/SMTP şifresiyle Nodemailer üzerinden fatura ve cari ekstrelerini doğrudan PDF ekli olarak mail atabilme.
+* **AI Asistan:** LLM (OpenAI/Anthropic/Gemini) tabanlı, doğal dili güvenli ve `tenant_id` izolasyonlu salt-okunur (Read-Only) SQL sorgularına dönüştüren ve sonucu dinamik tablo olarak sunan ajan.
 
 ---
 
 # 2. ARAYÜZ (UI/UX) VE TEMA SİSTEMİ
 1. **Genel Yerleşim (Layout):**
-   * **Sol Sabit Menü (Ana Menü):** Daraltılabilir, her modül tıklandığında alt menülerini şık bir popover/açılır grid kartı olarak gösterebilmelidir.
-   * **Üst Header Bar:** Aktif firma adı, adres/telefon bilgisi, Global Hızlı Arama/Modüle Geçiş (`Ctrl+K` destekli modal), **Akıllı Asistan** butonu, **Hızlı Menü**, aktif kullanıcı profili ve çıkış butonu.
+   * **Sol Sabit Ana Menü (16 Modül Yapısı):** Daraltılabilir; `Genel`, `Cari Hesaplar`, `Stok Yönetimi`, `Üretim Yönetimi`, `Sipariş ve Sevkiyat`, `Fatura İşlemleri`, `E-İşlemler`, `Banka Yönetimi`, `Çek İşlemleri`, `Teklif Yönetimi`, `Kasa İşlemleri`, `Gider Yönetimi`, `Personel ve Bordro`, `Şirket Varlıkları`, `Raporlar` ve `Sistem Yönetimi` modüllerini ve alt ekranlarını popover/açılır grid kartlarıyla gösterir.
+   * **Üst Header Bar:** Dinamik **firma logosu**, aktif firma adı ve iletişim bilgileri (e-posta, telefon), yetkili kişi/kullanıcı bilgisi, abonelik/lisans durum rozeti, **← Geri** butonu (ör. fatura keserken hizmet kartı tanımlayıp önceki ekrana taslakla geri dönme), **`+ Akıllı Asistan`** butonu, **Hızlı Menü (`Ctrl+K` destekli global arama/modül geçişi)** ve Çıkış butonu.
 2. **Görünüm ve Kişiselleştirme:**
-   * Kullanıcı bazlı çoklu tema desteği (Örn: *BST Fusion, Ocean Blue, Midnight Dark, Silver Light, Emerald, Royal Purple*).
+   * Kullanıcı bazlı çoklu tema desteği (Örn: *BST Fusion, Ocean Blue, Midnight Dark, Silver Light, Emerald, Royal Purple*) ve tek tıkla **Varsayılan Temaya Sıfırlama (Default)**.
    * Yazı boyutu seçimi (Küçük, Normal, Büyük) ve tablo yoğunluğu (Rahat, Kompakt).
-   * **Menü Yönetimi:** Firma yöneticisi kullanmadığı modülleri (Örn: Üretim, Çek, Personel) sol menüden gizleyebilmelidir.
+   * **Menü Yönetimi:** `Ana Menü Görünümü` ekranında modül bazlı checkbox listesi (Örn: `14 / 14` seçili, `Tümünü İşaretle`, `Kaydet`) ile yöneticinin kullanmadığı modülleri sol menüden gizleyebilmesi.
+3. **Firma Görünürlük ve Vergi Rejimi Ayarları:**
+   * **Firma Kimlik & Logo Yönetimi:** Firma ünvanı, yetkili, iletişim bilgileri ve özel kurumsal logo yükleme/değiştirme.
+   * **Vergi / Çalışma Usulü Modu (`Normal` vs `Basit Usul`):** Firma görünürlük ayarlarından **`Basit Usul`** seçildiğinde fatura ve işlem formlarındaki KDV ve KDV iskontosu alanları/sütunları otomatik kaldırılır (`Ürün Kodu, Ürün Adı, Birim, Miktar, Birim Fiyat, Tutar`); **`Normal`** moda geçildiğinde KDV ve iskonto hesaplamaları yeniden aktifleşir.
 
 ---
 
@@ -33,66 +36,79 @@ Sen kıdemli bir Full-Stack SaaS Yazılım Mimarısın. Görevin; modern KOBİ'l
 
 ## A. GENEL (Yönetim Panelleri)
 1. **Üst Yönetim Paneli (Patron Paneli / İşletmenin Finansal Nabzı):**
-   * Tarih aralığı filtreleme.
-   * Anlık göstergeler (Nakit, Banka, 30 Günlük Ödenecek Çek, Vadesi Geçen Alacak vb.).
-   * **Canlı Sunum Modu ("Firmanın Nabzı"):** Tam ekran açılan, otomatik/manuel geçişli interaktif slaytlar (Brüt Kâr, KDV Hariç Satış, Şirket Giderleri, Fatura Temposu, Cari Hesap Dengesi vb. dönemsel karşılaştırmalı barlar).
-   * **Özelleştir & PowerPoint Oluştur:** Sunum periyodu seçimi (Örn: 3 ay öncesi ile karşılaştır) ve tek tıkla kurumsal tasarımlı `.pptx` dosyası indirip açma.
+   * Rapor tarih aralığı filtreleme (`Başlangıç` / `Bitiş`) ve dönemsel karşılaştırma.
+   * Güncel göstergeler (Bu Ay Net Satış, Bu Ay Ön Kâr, Mevcut Stok Maliyet Değeri, Nakit/Banka, 30 Günde Ödenecek Çek, Vadesi Geçen Alacak).
+   * **Canlı Sunum Modu ("Firmanın Nabzı"):** Tam ekran açılan, otomatik/manuel geçişli çoklu slayt sunumu (Örn: `1 / 24` slayt; Kâr Marjı Yönü `OLUMLU/OLUMSUZ · YUKARI/AŞAĞI` göstergeleri, Brüt Kâr, KDV Hariç Satış, Şirket Giderleri, Fatura Temposu, Cari Hesap Dengesi ve `Bugün vs 3 Ay Önce / Önceki Eşit Dönem` karşılaştırma barları).
+   * **Özelleştir & PowerPoint Oluştur:** Karşılaştırma dönemi/tarih aralığı seçimi ve tek tıkla kurumsal tasarımlı `.pptx` dosyası üretip indirme/açma.
 2. **Kontrol Paneli (Dashboard):**
-   * Kritik stok uyarı banner'ı ve girişte açılan "Kritik Stok Uyarısı" popup modalı.
-   * Tıklanabilir özet kartlar (Toplam Satış, Toplam Alış, Tahsilat, Cari Ödeme, Güncel Kasa, Şirket Giderleri). Kartlara tıklanınca ilgili detay listesine gitmelidir.
-   * Aylık Alış/Satış karşılaştırma grafiği ve İşletme Özeti (Cari/Stok/Personel sayıları + Hızlı Kısayol butonları).
+   * Tarih aralığı filtresi (`Başlangıç`, `Bitiş`, `Filtrele`, `Tüm Tarihler`).
+   * Kritik stok uyarı durumu banner'ı ve girişte/açılışta tetiklenen **"Kritik Stok Uyarısı"** popup modalı (ürün adı, mevcut adet, kritik seviye tablosu + `Şimdi Değil` / `Stokları Gör` butonları).
+   * Tıklanabilir özet kartlar (Toplam Satış, Toplam Alış, Tahsilat, Cari Ödeme, Güncel Kasa • TRY, Şirket Giderleri).
+   * Alış/Satış karşılaştırma grafiği ve İşletme Özeti.
 
 ## B. AKILLI ASİSTAN (AI İşletme Analizi)
-* Sağdan açılan veya tam ekran yapılabilen sohbet arayüzü.
-* **Güvenlik:** Sadece `tenant_id` filtresi zorunlu olan **salt-okunur (READ-ONLY)** sorgular çalıştırır. Sohbet geçmişi kaydedilmez, muhasebe kayıtları asla değiştirilemez.
-* **Yetenekler:** Doğal dildeki soruları (Örn: *"Son 6 aydaki alış faturalarımı göster"*, *"Çalışanlarım kimlerdir"*, *"Deniz Yılmaz'ın maaşı"*, *"Portföydeki çekler"*, *"En çok satılan stok hangisi"*) anlayıp arka planda dinamik SQL çalıştırır, sonucu formatlı bir veri tablosu olarak döner.
-* Çıktı tablolarını tek tıkla **PDF** ve **Excel**'e aktarma butonları içerir.
+* Sağdan açılan/yüzen veya tam ekran yapılabilen sohbet arayüzü.
+* **Kullanıcı Kontrolleri:** Hazır **Asistan önerileri** chipleri, **`A+` / `A-`** yazı boyutu ayarları, doğal dil soru girişi ve `Gönder`.
+* **Güvenlik:** Sadece `tenant_id` filtresi zorunlu olan **salt-okunur (READ-ONLY)** SQL sorguları çalıştırır. Alt bilgi notu ve sistem kuralı gereği sohbet geçmişi kaydedilmez, muhasebe kayıtları asla değiştirilmez.
+* **Yetenekler:** Doğal dildeki soruları (Örn: *"Çalışanlarım kimlerdir"*, *"Kasadaki para"*, *"Portföydeki çekler"*, *"Ödemesi yaklaşanlar"*, *"Son 6 aydaki alış faturalarımı göster"*, *"En çok satılan stok"*) dinamik SQL ile sorgular ve formatlı veri tablosu (`Dinamik işletme analizi`) döndürür.
+* Her sorgu yanıtı altında tek tıkla **PDF** ve **Excel** export butonları içerir.
 
 ## C. CARİ HESAPLAR
-* **Cari Kartları:** Müşteri/Tedarikçi/Karma, çoklu para birimi (TRY, USD, EUR vb.), iletişim ve e-posta bilgileri.
-* **Cari Tahsilat & Cari Ödeme:** Faturaya bağlı veya bağımsız işlem. Ödeme yöntemleri: Nakit (Kasa seçimi zorunlu), EFT/Havale/Kredi Kartı (Banka hesabı seçimi zorunlu).
-* **Çıktılar:** Ödeme/Tahsilat makbuzları için anlık PDF önizleme (yatay/dikey/kağıt boyutu ayarlı), Excel export ve doğrudan müşteriye E-posta gönderme modalı.
-* **Cari Hesap Ekstresi:** Borç/Alacak/Bakiye yürüyen toplamı + ilgili faturanın alt kalemlerini (ürün/hizmet detayı) tek ekranda görme + Excel/PDF çıktı.
-* **Cari Mutabakatları:** Tarih aralığına göre bizim sistemdeki bakiye ile karşı tarafın bildirdiği borç/alacak tutarlarını karşılaştırma, dayanak belge numaraları, notlar ve mutabakat durumu takibi.
+* **Cari Kartları:** Müşteri/Tedarikçi/Karma, çoklu para birimi (TRY, USD, EUR vb.), telefon, adres, vergi bilgisi ve **cari e-posta adresi**.
+* **Cari Tahsilat & Cari Ödeme:** Faturaya bağlı veya bağımsız işlem. Ödeme yöntemleri: Nakit (Kasa seçimi zorunlu), EFT/Havale/Kredi Kartı (Banka hesabı seçimi zorunlu). Kayıtlı işlemlerde arama, tarih filtresi, `Araçlar` menüsü ve satır bazlı **`Güncelle` / `Sil`** işlemleri.
+* **Çıktılar ve Paylaşım:** Ödeme/Tahsilat makbuzları ve ekstreler için anlık **PDF Yazdır**, harici paylaşım (WhatsApp vb.) için **PDF İndir**, **Excel Export** ve carinin kayıtlı adresine doğrudan **E-Posta Gönder** modalı.
+* **Cari Hesap Ekstresi:** Borç/Alacak/Bakiye yürüyen toplamı + ilgili faturanın alt kalemlerini (ürün/hizmet detayı) tek ekranda görme.
+* **Cari Mutabakatları:** Tarih aralığına göre sistem bakiyesi ile karşı tarafın bildirdiği borç/alacak tutarlarını karşılaştırma, dayanak belge numaraları, notlar ve mutabakat durumu takibi.
 
 ## D. STOK VE HİZMET YÖNETİMİ
-* **Stok Kartları:** Otomatik/manuel kod, Ticari Mal/Hammadde/Mamul türü, birim, alış/satış fiyatı, KDV %, başlangıç stoğu ve **Fiyat Değişiklik Geçmişi** logu.
-* **Hizmet Tanımlama:** Alınan/Verilen hizmet kartları.
-* **Stok Sayım, Hareket Ekstresi ve Kritik Stok Takibi:** Ürün bazlı kritik seviye eşiği belirleme. Mevcut stok kritik seviyenin altına düştüğünde eksik miktarı hesaplama ve kullanıcı girişinde uyarı verme.
+* **Stok Kartları:** Otomatik/manuel kod, **Ticari Mal / Hammadde / Mamul (Üretilen Ürün)** türü, birim (Adet, Metre, Kg vb.), alış/satış fiyatı, KDV %, başlangıç stoğu, **Excel (`.xlsx`) ile Toplu Stok Yükleme** ve **Fiyat Değişiklik Geçmişi** logu.
+* **Hizmet Tanımlama:** **`Alınan Hizmet`** (Alış faturalarında listelenir) ve **`Verilen Hizmet`** (Satış faturalarında listelenir) ayrımıyla hizmet kartları ve fiyat tanımları.
+* **Stok Sayım, Hareket Ekstresi ve Kritik Stok Takibi:** Periyodik (ör. 6 aylık) eldeki mevcut adedi girip eksik/fazla stok düzeltmesi yapma; ürün bazlı kritik eşik seviyesi belirleme, anlık eksik miktar hesabı ve eşiğin altına düşen ürünlerde kaydettiği anda + açılışta uyarı verme.
 
 ## E. ÜRETİM YÖNETİMİ (MRP)
-* **Üretim Reçeteleri (BOM):** Üretilecek mamul, fire oranı (%), kullanılacak hammadde stokları ve birim miktarları.
-* **Üretim Yap:** Reçete ve üretim adedi seçildiğinde gereken hammaddeleri ve mevcut depo stoklarını anlık listeleme, üretim onayı ile hammaddeden stok düşüp mamul stoğunu artırma.
-* **Malzeme İhtiyaç Analizi:** Üretim öncesi planlanan adet girilerek mevcut stok, eksik miktar, birim maliyet ve toplam malzeme tutarını hesaplama (PDF/Excel çıktı).
-* **Mamul Stok Durumu & Üretim Hareketleri.**
+* **Üretim Reçeteleri (BOM):** Mamul olarak işaretlenmiş stok kartı seçilerek 1 birim çıktı için gereken hammadde kalemleri, ondalıklı birim miktarları (örn. `0,25`) ve fire oranı (%) tanımlama.
+* **Üretim Yap:** Reçete ve üretim adedi (örn. `5.000 adet`) seçildiğinde gereken hammadde miktarları ile mevcut depo stoklarını yan yana anlık gösterme; üretim onayıyla hammaddeden stok düşüp mamul stoğunu artırma.
+* **Malzeme İhtiyaç Analizi:** Planlanan üretim adedine göre gerekli adet, mevcut stok, eksik miktar, birim maliyet ve toplam maliyet hesaplama + **yatay/dikey ayarlı PDF ve Excel çıktı**.
+* **Üretim Raporları & Mamul Stok Durumu:** Tamamlanan üretim hareketlerinin geçmişi ve maliyet özeti.
 
 ## F. SİPARİŞ, SEVKİYAT VE TEKLİF YÖNETİMİ
-* **Teklif Yönetimi:** Geçerlilik tarihli satış teklifi oluşturma (ürün bazlı maliyet ve kâr % oranı görünürlüğü ile). Liste ekranından teklifi PDF yazdırma, E-posta gönderme, Onaylama/Reddetme (ret nedeni kaydı) ve onaylanan teklifi tek tıkla **Fatura Ön Taslağına / Faturaya** dönüştürme. Kârlılık analizi filtresi.
-* **Sipariş ve Sevkiyat:** Alınan/Verilen siparişler, Satış/Alış İrsaliyeleri (Mal Kabul).
-* **Kısmi Faturalandırma:** İrsaliyedeki kalemlerin kısmen faturalandırılabilmesi (Örn: Sevk: 5, Faturalanan: 3, Bekleyen: 2) ve "Faturalandırılmamış Satış Sevkiyatları" / "Faturası Bekleyen Alışlar" ekranları.
+* **Teklif Yönetimi:** Geçerlilik tarihli satış teklifi oluşturma (ürün bazlı maliyet ve kâr % oranı görünürlüğü ile). Liste ekranından PDF yazdırma, E-posta gönderme, Onaylama/Reddetme (ret nedeni kaydı) ve onaylanan teklifi tek tıkla Fatura Ön Taslağına / Faturaya dönüştürme. Kârlılık analizi filtresi.
+* **Sipariş ve Sevkiyat:** Alınan/Verilen siparişlerde satır ekleme, **mükerrer stok uyarısı**, satıra çift tıklayarak satır güncelleme veya kaldırma; Satış/Alış İrsaliyeleri (kısmi/tam sevk veya mal kabul).
+* **Kısmi Faturalandırma:** Sipariş ve irsaliyedeki kalemlerin kısmen sevk edilip (`Sevk Edilen` / `Kalan`) kısmen faturalandırılabilmesi (Örn: Sipariş 30 -> İrsaliye 20 + 10; ilk 20 adedin tek tıkla faturalanması) ve **"Faturalandırılmamış Sevkiyatlar" / "Faturası Bekleyen Alışlar"** ekranları.
 
 ## G. FATURA VE E-İŞLEMLER
-* **Fatura Türleri:** Alış, Satış, Alış İade, Satış İade. Stok ve Hizmet satırlarını aynı faturada kullanabilme, satır bazlı İskonto % ve KDV % hesaplama.
-* **Otomatik Taslak Kurtarma (Auto-Draft):** Kullanıcı fatura keserken sayfadan çıkarsa veya bağlantı koparsa form verileri taslak olarak saklanır; tekrar girildiğinde *"Bekleyen Taslaklar (Formu Yükle / Sil)"* modalı ile kaldığı yerden devam eder.
-* **e-İşlemler:** e-Fatura, e-Arşiv, e-İrsaliye gönderimi ve Gelen Belgeler kutusu. Entegratör (ör. Uyumsoft veya soyutlanmış Adapter Pattern ile genel GİB entegratör servisi) API ayarları (Test/Canlı URI, kullanıcı adı/şifre, seri/sıra no tanımları).
+* **Fatura Türleri ve Dinamik Kalemler:** Alış, Satış, Alış İade, Satış İade. Stok ve Hizmet (`Alınan` / `Verilen` hizmet türüne göre filtrelenmiş) satırlarını aynı faturada birleştirme; firmanın `Normal` / `Basit Usul` moduna göre satır bazlı İskonto % ve KDV % kolonlarını gösterme/gizleme.
+* **Otomatik Taslak Kurtarma (Auto-Draft / Bekleyen İşlem Taslakları):** Kullanıcı fatura keserken sayfasını kapatırsa veya eksik bir hizmet/stok eklemek için başka modüle geçip `← Geri` ile dönerse form verileri otomatik taslak olarak saklanır; *"Bekleyen Taslaklar (`Formu Yükle` / `Taslağı Sil`)"* alanından kaldığı yerden devam eder.
+* **Fatura Listesi İşlemleri:** Fatura görüntüleme, **Güncelleme**, **PDF Önizleme/İndirme**, **Excel Aktarım** ve hazır şablonla doğrudan **E-Posta Gönderme**.
+* **E-İşlemler (Ayrı Modül Görünümü):** Uyumsoft (ve soyutlanmış Adapter Pattern ile genel GİB entegratörü) üzerinden **e-Fatura, e-Arşiv ve e-İrsaliye** gönderimi ve Gelen Belgeler kutusu. Kaydedilen faturaların gönderim kuyruğunda bekleyip **`Fatura Gönder`** butonuyla anında iletilmesi; Sistem Yönetimi altında canlı/test URI, kullanıcı adı/şifre, seri/sıra no ve kontör kullanım ayarları.
 
 ## H. BANKA, KASA, ÇEK VE GİDER YÖNETİMİ
-* **Kasa & Banka:** Çoklu kasa ve banka hesapları, Açılış bakiyeleri, Kasa Para Giriş/Çıkış, Bankalar Arası Virman, Kasa-Banka Transferleri, hareket geçmişi ve silme/geri alma (bakiyeleri otomatik güncelleyerek).
-* **Çek İşlemleri:** Portföydeki çekler, vade, banka ve cari takibi.
-* **Gider Yönetimi:** Şirket içi operasyonel giderlerin (araç, kira, iletişim vb.) kategorize edilerek kaydı ve finansal raporlara dahil edilmesi.
+* **Kasa İşlemleri & Negatif Bakiye Yönetimi:** Çoklu kasa kartları, açılış bakiyeleri, kasa para giriş/çıkış, kasa bakiye raporu ve detaylı kasa hareketleri. Yetersiz bakiyeli kasa çıkış/gider işlemlerinde kullanıcıya uyarı gösterip onay vermesi halinde **"Eksi Bakiye Kaydet"** seçeneğiyle kasanın negatif bakiyeye düşmesini destekleme.
+* **Banka Yönetimi:** Çoklu banka hesapları, açılış bakiyeleri, bankalar arası virman, kasa-banka transferleri ve satır bazında `Güncelle / Sil` (silindiğinde bakiyeleri otomatik geri alma).
+* **Çek İşlemleri (TL & Dövizli Çekler + Vade Takvimi):**
+  * Cari seçimi, banka adı, çek no, alış tarihi, vade tarihi, tutar ve **para birimi (TRY / Dövizli Çek)** ile portföye çek girişi ve çek düzenleme.
+  * Portföydeki çekler için **Tahsil Etme**, **Ödeme**, başka bir cariye **Ciro Etme** ve çek detay görüntüleme.
+  * **Vade Takvimi & Yaklaşan/Gecikmiş Çekler:** Vade aralığı filtreleri (`3 Gün`, `7 Gün`, `15 Gün`, `30 Gün` vb.) ile yaklaşan ve geciken çeklerin raporlanması ve takibi.
+* **Gider Yönetimi & Şirket Gider Bütçesi:**
+  * Hazır gider türlerine ek olarak **özel gider türleri tanımlama** (Sigorta, Araç Bakım, Pazarlama, Lojistik, Elektrik, Su, Depo, Ofis Kirası, Vergi, Misafir Ağırlama vb.).
+  * Seçili kasa veya bankadan gider fişi kesme ve raporlara yansıtma.
+  * **Şirket Gider Bütçesi:** Gider kategorisi bazında dönemsel/yıllık **tahmini bütçe hedefi belirleme**, yapılan giderler işlendikçe **`Bütçe` / `Gerçekleşen` / `Fark (Kalan Bütçe)`** tutarlarını anlık takip edip bütçe aşım kontrolü sağlama.
 
 ## I. PERSONEL VE BORDRO
-* **Personel Kartları & Maaş:** Görev, işe giriş tarihi, net maaş, avans ve maaş ödemeleri.
-* **Çalışma Takvimi & Resmi Tatiller (Sistem Ayarları altında):** Haftanın günlerine göre normal mesai saatleri, mola süresi, fazla mesai ücret tarifeleri (maaş katsayısı veya sabit saat ücreti), resmi tatil/özel gün takvimi.
-* **Günlük Yoklama & Aylık Puantaj Raporu:** Tek tuşla tüm personele toplu yoklama alma (Çalıştı, Tatil, İzinli, Raporlu vb.). Seçilen aya göre 1-31 arası günleri kapsayan **Aylık Puantaj Çizelgesi** ve toplam çalışma saati/eksik gün özeti.
-* **Yıllık İzin Yönetimi:** İşe giriş tarihine göre otomatik hak edilen izin, geçmiş devir, kullanılan ve kalan izin bakiyeleri.
+* **Personel Kartları & Maaş:** Görev, işe giriş tarihi (düzenlenebilir), net maaş, aktif personel/onaylı hak ediş özetleri, kasa veya banka EFT seçerek maaş dönemi bazlı **avans ve maaş ödemeleri**.
+* **Çalışma Takvimi & Resmi Tatiller (Sistem Ayarları altında):** Haftanın günlerine göre normal mesai saatleri, mola süresi, fazla mesai tarifeleri (maaş katsayısı veya sabit saat ücreti), resmi tatil/özel gün takvimi.
+* **Günlük Yoklama, Aylık Çalışma Durumu & Hak Ediş Hesaplama:** Tek tuşla toplu yoklama (`Çalıştı`, `Geç Geldi`, `Tatil`, `İzinli`, `Raporlu`, `Eksik Gün`). Seçilen aya göre `1–31` günleri kapsayan **Aylık Puantaj Çizelgesi**. Seçilen tarih aralığı (ör. ayın `1–30`'u) için **"Personel Hak Ediş Hesapla"** aracı (eksik yoklama günleri varsa uyarı vererek tam puantaj kontrolü sağlama).
+* **Yıllık İzin ve Devamsızlık Yönetimi:** İşe giriş tarihine göre kıdeme bağlı otomatik izin hakedişi hesaplama + programı yeni kullanmaya başlayan firmalar için **"İzin Bakiye Düzenle"** özelliğiyle geçmişte kullanılan gün veya gerçek kalan izin gününü girip mahsuplaşma (`Hak Edilen`, `Kullanılan`, `Kalan`).
 
 ## J. ŞİRKET VARLIKLARI (Filo ve Zimmet)
-* **Araç Listesi & Bakım/Sigorta Takibi:** Bakım/onarım kayıtları (KM, masraf, servis), Trafik Sigortası ve Kasko poliçe tarihleri, **Yaklaşan İşlemler (30 Gün)** uyarı takip ekranı.
-* **Demirbaş & Zimmet İşlemleri:** Demirbaşları personele zimmetleme, başka personele **Devretme**, açıklama girerek **İade Alma (Depoya çekme)** ve tüm zimmet işlem geçmişi. Hurda listesi.
+* **Araç Listesi & Bakım/Sigorta Takibi:** Bakım/onarım geçmişi (KM, masraf, servis), Trafik Sigortası ve Kasko poliçe geçmişi ile **`Yaklaşan İşlemler (30 Gün)`** uyarı takip ekranı.
+* **Demirbaş & Zimmet İşlemleri:** Demirbaşları personele zimmetleme, başka personele **Devretme**, açıklama girerek **Depoya İade Alma**, hurda listesi ve tüm zimmet devir/iade tarihçesi.
 
 ## K. RAPORLAR VE SİSTEM YÖNETİMİ
-* **Raporlar:** Kârlılık ve Stok Dengesi (12 aylık ön kâr/zarar grafiği ve satılan mal maliyeti tablosu), Yönetici Rapor Merkezi (işlem türlerine göre dağılım), Finans ve Nakit Analizi, Alış/Satış, Cari Hareket, Personel Ödeme, Üretim Analizi, Tüm İşlem Listesi.
+* **Raporlar:**
+  * **Kârlılık ve Stok Dengesi:** `12 Aylık Ön Kâr/Zarar Grafiği` ve hesaplama kapsamı bilgilendirmesi içeren `12 Aylık Hesaplama Detayı` (`Net Satış (KDV Hariç)`, `Satılan Mal Maliyeti`, `Kayıtlı Gider`, `Ön Kâr / Zarar`, `Durum`) + **Stok Kârlılık Raporu**.
+  * **Yönetici Rapor Merkezi, Finans & Nakit Analizi, Alış/Satış Raporu, Personel Ödeme Raporu, Üretim Analizi, Tüm İşlem Listesi.**
+  * **Cari Hareket Analizi:** Toplam satış/alış/tahsilat/ödeme özetiyle birlikte en çok işlem yapılan carileri ve **hiç alış/satış hareketi olmamış pasif carileri** tespit etme.
 * **Sistem Yönetimi:**
   * **Döviz Kurları:** TCMB / ECB XML servisinden güncel kurları otomatik çekme + manuel kur girişi.
   * **Kullanıcı ve Yetki Yönetimi (RBAC):** Rol bazlı erişim yetkileri.
@@ -101,12 +117,24 @@ Sen kıdemli bir Full-Stack SaaS Yazılım Mimarısın. Görevin; modern KOBİ'l
 
 ---
 
+# KRİTİK TEKNİK, MUHASEBE VE AI ÇALIŞMA KURALLARI
+Kod üretirken tahmin yürütmeyi önlemek için aşağıdaki kurallara kesinlikle uy:
+1. **Parasal Hassasiyet ve Kur Sabitleme:** Tüm tutar, fiyat ve bakiye alanlarında `Float` yerine `Decimal(15, 2)` (döviz kurlarında `Decimal(12, 6)`, miktar/reçete katsayılarında `Decimal(15, 4)`) kullan. Fatura/işlem anındaki kur ve TL karşılığı kayıt sırasında sabitlenir.
+2. **Maliyet Yöntemi (SMM):** Kâr/zarar raporları (`12 Aylık Ön Kâr/Zarar`), stok maliyet değeri ve üretim analizlerinde **Ağırlıklı Ortalama Maliyet** formülünü kullan (alış hareketi yoksa stok kartındaki alış fiyatını baz al).
+3. **Yıllık İzin ve Hak Ediş Formülü:** Türk İş Kanunu'na göre kıdem `1–5 yıl (dahil): 14 gün`, `6–14 yıl: 20 gün`, `15 yıl ve üzeri: 26 gün` yıllık izin hak edişi hesapla. `Personel Hak Ediş Hesapla` çalıştırıldığında seçili tarih aralığındaki tüm günlerin yoklama kaydını denetle; eksik yoklama günü varsa kullanıcıya uyarı göster, çalışma takvimine göre eksik gün kesintisini ve fazla mesai katsayısını (varsayılan `1.5x`) net maaşa uygula.
+4. **Atomik Transaction ve Geri Alma (`Sil`) Bütünlüğü:** Fatura onaylama, tahsilat/ödeme, kasa-banka virmanı, üretim gerçekleştirme ve çek ciro/tahsil işlemlerinin tamamını veritabanı `$transaction` içinde yürüt. Herhangi bir hareket silindiğinde etkilenen cari bakiye, kasa/banka bakiyesi ve stok miktarını ters işlemle geri al. Kasa çıkışında bakiye yetersizse onay (`allowNegativeBalance`) olmadan eksi bakiyeye izin verme.
+5. **AI Asistan ve Dış Entegrasyon Sınırları:** Text-to-SQL asistanını yalnızca `SELECT` / `WITH ... SELECT` izinli, zorunlu `tenant_id` filtreli ve `SET TRANSACTION READ ONLY` altında çalıştır; `.env`'de LLM anahtarı yoksa kullanıcıyı bilgilendir ve önceden tanımlı hızlı sorgu şablonlarıyla güvenli çalışmasını sağla. Uyumsoft e-İşlemler için `EInvoiceAdapter` arayüzüyle Test/Mock kuyruğunu çalışır halde kur, canlı GİB/Uyumsoft URI ve kimlik bilgilerini ayar ekranından yapılandırılabilir bırak.
+6. **İlk Kurulum Örnek Verisi (`prisma/seed.ts`):** Tek komutla çalışan bir `seed.ts` oluştur: demo firma, demo yönetici kullanıcı, TL kasa & banka hesabı, hazır gider türleri (`Sigorta`, `Araç Bakım`, `Pazarlama`, `Lojistik`, `Elektrik`, `Su`, `Depo`, `Ofis Kirası`, `Vergi`), örnek cariler, kritik seviyesi tanımlı stoklar (Ham madde + Mamul + Ticari Mal), `Alınan`/`Verilen` hizmetler, 1 örnek üretim reçetesi (BOM), 2 personel ve örnek fatura/çek kayıtları ekle.
+7. **Aşamalı Çalışma ve Doğrulama Disiplini:** Tüm projeyi tek çıktıda üretmeye çalışma. Adımları sırayla uygula; her adım sonunda mutlaka `prisma validate`, `npx tsc --noEmit` ve ilgili `build` komutlarını çalıştırıp sıfır hata görmeden bir sonraki adıma geçme.
+
+---
+
 # 4. GELİŞTİRME ADIMLARI VE ÇIKTI BEKLENTİSİ
-Bu uygulamayı sıfırdan kodlarken aşağıdaki sırayı takip et ve her adımda temiz, modüler, tip güvenli (Type-Safe) kod üret:
-1. **Adım 1 (Veritabanı Şeması):** Multi-tenant (`tenants` tablosu) ve tüm yukarıdaki modülleri kapsayan ilişkisel `schema.prisma` dosyasını eksiksiz oluştur.
-2. **Adım 2 (Core & Auth & Layout):** Auth, RBAC, Tema/Menü yönetimi, Global Hızlı Arama (`Ctrl+K`) ve Sol Menü iskeletini kur.
-3. **Adım 3 (Finansal Çekirdek):** Döviz kuru servisi, Cari, Stok/Hizmet, Kasa, Banka, Fatura (Otomatik Taslak sistemi dahil) ve Kısmi Sevkiyat işlemlerini birbirine atomik transaction'larla bağla.
-4. **Adım 4 (Operasyonel Modüller):** Teklif, Üretim (BOM/MRP), Personel Puantaj/İzin ve Varlık/Zimmet modüllerini kodla.
-5. **Adım 5 (Raporlama, Export & AI):** PowerPoint (`.pptx`), PDF/Excel motorlarını, Patron Sunumu ("Firmanın Nabzı") ekranını ve Read-Only Text-to-SQL Akıllı Asistan modülünü entegre et.
+Bu uygulamayı sıfırdan kodlarken aşağıdaki sırayı takip et ve her adımda temiz, modüler, tip güvenli (Type-Safe) kod üret (her adımın sonunda kullanıcı onayı alarak ilerle):
+1. **Adım 1 (Veritabanı Şeması ve Seed):** Multi-tenant (`tenants` tablosu) ve tüm yukarıdaki modülleri kapsayan ilişkisel `schema.prisma` dosyasını (firma ayarları `tax_regime`, `logo_url`, `smtp_config`; gider türleri & bütçeleri `expense_types`, `expense_budgets`; dövizli/ciro takipli `checks`; izin bakiye düzeltme `leave_adjustments` ve `payroll_accruals` dahil) ve `prisma/seed.ts` dosyasını oluştur, `prisma validate` ile doğrula.
+2. **Adım 2 (Core & Auth & Layout):** Auth, RBAC, Firma Görünürlük/Logo/SMTP/Vergi Rejimi ayarları, Tema (Varsayılana Sıfırlama dahil) ve 16 modüllü Menü yönetimi, `← Geri` navigasyonu, Global Hızlı Arama (`Ctrl+K`) ve Sol Menü iskeletini kur, `tsc --noEmit` ile doğrula.
+3. **Adım 3 (Finansal Çekirdek):** Döviz kuru servisi, Cari (PDF indir/yazdır/e-posta dahil), Stok/Hizmet (`Alınan`/`Verilen` hizmet ayrımı ve Excel import dahil), Kasa (eksi bakiye onaylı), Banka, Çek (ciro/tahsil/ödeme/döviz/vade takvimi), Gider & Bütçe yönetimi, Fatura (Basit/Normal usul görünümü & Otomatik Taslak dahil), E-İşlemler (Uyumsoft adaptörü) ve Kısmi Sevkiyat işlemlerini birbirine atomik transaction'larla bağla.
+4. **Adım 4 (Operasyonel Modüller):** Teklif (maliyet/kâr % ve faturaya dönüşüm), Üretim (BOM/MRP & yatay/dikey PDF analiz), Personel Puantaj / Hak Ediş Hesaplama / İzin Bakiye Düzenleme ve Varlık/Filo/Zimmet modüllerini kodla.
+5. **Adım 5 (Raporlama, Export & AI):** PowerPoint (`.pptx`), PDF/Excel motorlarını, Patron Sunumu ("Firmanın Nabzı" çoklu slayt + dönemsel karşılaştırma) ekranını, 12 Aylık Ön Kâr/Zarar ve Cari Hareket Analizi raporlarını, ve `A+/A-` font kontrollü, `PDF/Excel` çıktılı Read-Only Text-to-SQL Akıllı Asistan modülünü entegre edip tam build ile doğrula.
 
 Şimdi **1. Adım** ile başla: Öncelikle tüm veri modellerini, ilişkilerini, enum'ları ve `tenant_id` izolasyonunu içeren eksiksiz veritabanı şemasını (Prisma) ve temel klasör yapısını oluştur.

@@ -8,7 +8,9 @@ import { SectionHeader } from "@/components/shared/section-header";
 import { Typography } from "@/components/shared/typography";
 import { Separator } from "@/components/ui/separator";
 import { APP_CONFIG } from "@/config/app-config";
-import { LEGAL_ROUTES, LEGAL_VERSION } from "@/config/legal";
+import { LEGAL_MODIFIED_TIME, LEGAL_ROUTES } from "@/config/legal";
+import { JsonLd } from "@/lib/seo/json-ld";
+import { breadcrumbSchema, legalBreadcrumbs, webPageSchema } from "@/lib/seo/structured-data";
 
 export interface LegalSection {
   heading: string;
@@ -18,15 +20,15 @@ export interface LegalSection {
 interface LegalDocumentProps {
   title: string;
   description: string;
+  /** Sayfanın kök göreli yolu; canonical ve JSON-LD için kullanılır. */
+  path: string;
   sections: LegalSection[];
 }
 
-const versionDate = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" }).format(
-  new Date(`${LEGAL_VERSION}T12:00:00+03:00`),
-);
+const versionDate = new Intl.DateTimeFormat("tr-TR", { dateStyle: "long" }).format(new Date(LEGAL_MODIFIED_TIME));
 
 /** Yasal metin sayfası: Landing kabuğuyla aynı genişlik ve tipografi rolleri. */
-export function LegalDocument({ title, description, sections }: LegalDocumentProps) {
+export function LegalDocument({ title, description, path, sections }: LegalDocumentProps) {
   return (
     <main className="bg-background text-foreground min-h-screen">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:gap-8 sm:p-6 md:p-8">
@@ -36,6 +38,9 @@ export function LegalDocument({ title, description, sections }: LegalDocumentPro
             <span>{APP_CONFIG.name}</span>
           </Link>
           <nav aria-label="Yasal metinler" className="text-body flex gap-4">
+            <Link href="/" className="text-muted-foreground hover:text-foreground">
+              Ana sayfa
+            </Link>
             <Link href={LEGAL_ROUTES.privacy} className="text-muted-foreground hover:text-foreground">
               Aydınlatma Metni
             </Link>
@@ -44,6 +49,13 @@ export function LegalDocument({ title, description, sections }: LegalDocumentPro
             </Link>
           </nav>
         </header>
+
+        <JsonLd
+          data={[
+            webPageSchema({ name: title, description, path, modifiedTime: LEGAL_MODIFIED_TIME }),
+            breadcrumbSchema(legalBreadcrumbs(title, path)),
+          ]}
+        />
 
         <PageHeader title={title} description={description} />
         <Typography variant="caption">Sürüm ve son güncelleme: {versionDate}</Typography>

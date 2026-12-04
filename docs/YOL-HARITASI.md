@@ -175,11 +175,12 @@ Kurulum ve işletim: `ops/vps/README.md`. PM2 yerine sunucunun mevcut düzeni (s
 
 ### FAZ 6 — Landing (tenant nihai hâle geldikten sonra) (≈3–4 gün)
 Şablonun `(external)` yapısı ve görsel dili korunarak:
-- [ ] Hero + ürün ekran görüntüleri (gerçek tenant ekranlarından)
-- [ ] Özellikler (modül bazlı), “Nasıl çalışır”, müşteri yorumları alanı
-- [ ] **Fiyatlandırma** (Admin’deki planlardan beslenir), SSS, İletişim formu
+- [x] Landing iskeleti: hero, özellikler, modül kapsamı (aktif/yol haritası ayrımı), nasıl çalışır, güvenlik, hedef sektörler, SSS, kapanış çağrısı — metinler `_components/landing-content.ts` içinde tek kaynak
+- [ ] Hero + ürün ekran görüntüleri (gerçek tenant ekranlarından; şablon görselleri kullanılmaz)
+- [x] Özellikler (modül bazlı) ve "Nasıl çalışır" — müşteri yorumları alanı bilinçli olarak yok (doğrulanamayan içerik yayınlanmaz)
+- [ ] **Fiyatlandırma** (Admin’deki planlardan beslenir) ve İletişim formu — SSS hazır
 - [ ] Yasal sayfalar: KVKK, Gizlilik, Kullanım Koşulları, Çerez politikası + çerez onayı
-- [ ] SEO: metadata, `sitemap.ts`, `robots.txt`, OG görselleri, yapılandırılmış veri
+- [x] SEO: `createPageMetadata`, `sitemap.ts`, `robots.txt`, `manifest.ts`, dinamik OG görseli, favicon/apple-icon, JSON-LD (Organization, WebSite, SoftwareApplication, FAQPage, ItemList, WebPage, BreadcrumbList) — ayrıntılar `docs/SEO.md`; ön yayında `SEO_BLOCK_INDEXING=true`
 - [ ] “Ücretsiz dene” → kayıt → firma sihirbazı akışı
 
 ### FAZ 7 — Platform Admin (≈1 hafta)

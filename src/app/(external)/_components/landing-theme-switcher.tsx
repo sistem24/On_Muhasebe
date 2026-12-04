@@ -8,6 +8,12 @@ import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 const THEME_CYCLE = ["light", "dark", "system"] as const;
 
+const THEME_LABELS: Record<(typeof THEME_CYCLE)[number], string> = {
+  light: "açık",
+  dark: "koyu",
+  system: "sistem",
+};
+
 export function LandingThemeSwitcher() {
   const { themeMode, setPreference } = usePreferencesStore(
     useShallow((state) => ({
@@ -34,7 +40,7 @@ export function LandingThemeSwitcher() {
       size="icon"
       variant="ghost"
       onClick={cycleTheme}
-      aria-label={`Current theme: ${themeMode}. Click to cycle themes`}
+      aria-label={`Tema: ${THEME_LABELS[themeMode]}. Değiştirmek için tıklayın.`}
     >
       <Monitor className="hidden [html[data-theme-mode=system]_&]:block" />
       <Sun className="hidden dark:block [html[data-theme-mode=system]_&]:hidden" />

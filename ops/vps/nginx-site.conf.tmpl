@@ -1,0 +1,76 @@
+# OnMuhasebe Nginx sitesi — kurulum-2-uygulama.sh şablondan üretir: __DOMAIN__, __PORT__, __ENV__, __USR__, __KORUMA__ (korumalı
+# ortamda boş, açıkta "#": parola + IP izin listesi + noindex), __WWW__ (sertifika www'yi kapsıyorsa boş: www → kök 301).
+# Sertifika certbot'un (Let's Encrypt). Günlük ortak `sp_sorgusuz` biçiminde (sorgu dizesi ve yönlendiren yazılmaz: şifre sıfırlama /
+# e-posta doğrulama belirteçleri günlüğe düşmez; burada TANIMLANMAZ). Uygulama gövde sınırı 4 MB; Nginx 6 MB.
+server {
+    listen 80;
+    listen [::]:80;
+    server_name __DOMAIN__;
+    access_log /var/log/nginx/__DOMAIN__.access.log sp_sorgusuz;
+    return 301 https://__DOMAIN__$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name __DOMAIN__;
+
+    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    access_log /var/log/nginx/__DOMAIN__.access.log sp_sorgusuz;
+    error_log /var/log/nginx/__DOMAIN__.error.log warn;
+    client_max_body_size 6m;
+
+# Korumalı ortam: izin listesindeki IP'ler parolasız, diğerleri parola ile. Liste: /etc/nginx/__USR__-__ENV__-izin.conf ("allow 1.2.3.4;").
+__KORUMA__    satisfy any;
+__KORUMA__    include /etc/nginx/__USR__-__ENV__-izin.conf;
+__KORUMA__    deny all;
+__KORUMA__    auth_basic "OnMuhasebe __ENV__";
+__KORUMA__    auth_basic_user_file /etc/nginx/__USR__-__ENV__.htpasswd;
+__KORUMA__    add_header X-Robots-Tag "noindex, nofollow" always;
+
+    # İzleme için sağlık ucu parolasız (veri döndürmez).
+    location = /api/health {
+        auth_basic off;
+        allow all;
+        proxy_pass http://127.0.0.1:__PORT__;
+        include /etc/nginx/__USR__-proxy.conf;
+    }
+
+    # Derlenmiş statik dosyalar uzun süre önbelleklenir (adları içerik özetli).
+    location ^~ /_next/static/ {
+        proxy_pass http://127.0.0.1:__PORT__;
+        include /etc/nginx/__USR__-proxy.conf;
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+    }
+
+    location / {
+        proxy_pass http://127.0.0.1:__PORT__;
+        include /etc/nginx/__USR__-proxy.conf;
+    }
+}
+
+# www → kök
+__WWW__server {
+__WWW__    listen 80;
+__WWW__    listen [::]:80;
+__WWW__    server_name www.__DOMAIN__;
+__WWW__    access_log /var/log/nginx/__DOMAIN__.access.log sp_sorgusuz;
+__WWW__    return 301 https://__DOMAIN__$request_uri;
+__WWW__}
+__WWW__server {
+__WWW__    listen 443 ssl;
+__WWW__    listen [::]:443 ssl;
+__WWW__    http2 on;
+__WWW__    server_name www.__DOMAIN__;
+__WWW__    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+__WWW__    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+__WWW__    include /etc/letsencrypt/options-ssl-nginx.conf;
+__WWW__    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+__WWW__    access_log /var/log/nginx/__DOMAIN__.access.log sp_sorgusuz;
+__WWW__    return 301 https://__DOMAIN__$request_uri;
+__WWW__}

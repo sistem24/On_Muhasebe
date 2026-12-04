@@ -26,12 +26,17 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  // HSTS yalnızca üretimde (HTTPS arkasında); Nginx de aynı başlığı ekleyebilir.
-  ...(isDev ? [] : [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" }]),
+  // HSTS yalnız HSTS_MAX_AGE verilirse (sunucuda site herkese açıldığında kurulum-2 yazar; önce kısa süre, sorunsuzsa uzatılır).
+  // Kapalı ön yayında ve yerelde gönderilmez: yanlış bir HTTPS ayarı tarayıcılarda uzun süre kilitlenmesin.
+  ...(/^\d+$/.test(process.env.HSTS_MAX_AGE ?? "")
+    ? [{ key: "Strict-Transport-Security", value: `max-age=${process.env.HSTS_MAX_AGE}` }]
+    : []),
 ];
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Sunucu paketi (ops/vps/paket.sh) tek klasörlük `node server.js` sürümü üretir; yerel geliştirmede kapalı.
+  ...(process.env.BUILD_STANDALONE === "1" ? { output: "standalone" } : {}),
   async headers() {
     return [{ source: "/(.*)", headers: securityHeaders }];
   },

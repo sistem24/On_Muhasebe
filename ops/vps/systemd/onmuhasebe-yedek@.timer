@@ -1,0 +1,12 @@
+# OnMuhasebe gece yedeği: her gece 04:15 (komşu projelerden farklı saat) + en çok 15 dk rastgele gecikme.
+# Persistent: sunucu o saatte kapalıysa açılınca ilk fırsatta çalışır.
+[Unit]
+Description=OnMuhasebe gece yedegi zamanlayicisi (%i)
+
+[Timer]
+OnCalendar=*-*-* 04:15:00
+RandomizedDelaySec=15min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

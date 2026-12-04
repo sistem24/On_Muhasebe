@@ -1,0 +1,11 @@
+# OnMuhasebe izleme: açılıştan 2 dk sonra, sonra 5 dk'da bir.
+[Unit]
+Description=OnMuhasebe izleme zamanlayicisi (%i)
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target

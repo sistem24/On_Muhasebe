@@ -1,0 +1,11 @@
+# OnMuhasebe gece yedeği — onmuhasebe-yedek@<ortam>.timer tetikler. Elle: sudo systemctl start onmuhasebe-yedek@uretim
+[Unit]
+Description=OnMuhasebe gece yedegi (%i)
+After=postgresql@__PGVER__-onmuhasebe.service
+Requires=postgresql@__PGVER__-onmuhasebe.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/onmuhasebe-yedek %i
+Nice=10
+IOSchedulingClass=idle

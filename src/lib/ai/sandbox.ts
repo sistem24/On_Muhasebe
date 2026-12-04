@@ -218,10 +218,13 @@ export async function isSandboxAvailable(): Promise<boolean> {
   let ok = false;
   try {
     const res = await pool().query<{ ok: boolean }>(
+      // Uygulama rolünün okuyucu role üye olması GEREKMEZ (fonksiyon SECURITY DEFINER); yalnız şema ve fonksiyon
+      // yetkisi ve geçici görünüm açabilme (TEMP) gerekir. Sunucuda migration ile çalışma rolleri ayrıdır.
       `SELECT to_regprocedure('ai_sandbox.run_query(text,integer)') IS NOT NULL
           AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = $1)
-          AND pg_has_role(current_user, $1, 'MEMBER')
-          AND has_function_privilege(current_user, 'ai_sandbox.run_query(text,integer)', 'EXECUTE') AS ok`,
+          AND has_schema_privilege(current_user, 'ai_sandbox', 'USAGE')
+          AND has_function_privilege(current_user, 'ai_sandbox.run_query(text,integer)', 'EXECUTE')
+          AND has_database_privilege(current_user, current_database(), 'TEMP') AS ok`,
       [AI_READER_ROLE],
     );
     ok = res.rows[0]?.ok === true;

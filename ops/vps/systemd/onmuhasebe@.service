@@ -1,0 +1,31 @@
+# OnMuhasebe uygulama servisi. Örnek: onmuhasebe@uretim. kurulum-2 /etc/systemd/system/ altına kopyalar (__PGVER__ kurulumda yazılır).
+# Ortam: /etc/onmuhasebe/<ortam>.env (sırlar; root:onmuhasebe 640) + sürümün release.env'i (APP_RELEASE).
+# Çalışan sürüm: /srv/onmuhasebe/<ortam>/current (sembolik bağ; yayın betiği değiştirir). Node: node-kur.sh drop-in'i (/opt/onmuhasebe-node).
+[Unit]
+Description=OnMuhasebe (%i)
+After=network-online.target postgresql@__PGVER__-onmuhasebe.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=onmuhasebe
+Group=onmuhasebe
+WorkingDirectory=/srv/onmuhasebe/%i/current
+EnvironmentFile=/etc/onmuhasebe/%i.env
+EnvironmentFile=-/srv/onmuhasebe/%i/current/release.env
+Environment=NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+MemoryMax=2G
+# Sertleştirme: yazılabilir tek yer dosya klasörü; ev / sistem salt okunur.
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/onmuhasebe/%i
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

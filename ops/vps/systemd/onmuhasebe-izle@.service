@@ -1,0 +1,8 @@
+# OnMuhasebe sunucu içi izleme — onmuhasebe-izle@<ortam>.timer tetikler. Sonuç: journalctl -u onmuhasebe-izle@uretim
+[Unit]
+Description=OnMuhasebe izleme (%i)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/onmuhasebe-izle %i
+Nice=5

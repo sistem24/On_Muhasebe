@@ -140,18 +140,30 @@ Her modül için **Bitti Tanımı**: gerçek veri (mock yok) · Zod doğrulama �
 - Personel & Bordro, Çalışma Takvimi, Şirket Varlıkları & Araçlar, Üretim (MRP)
 - AI asistan serbest sorgu — PostgreSQL RLS sonrası
 
-### FAZ 4 — Kalite ve güvenlik (≈3–4 gün, Faz 3 ile paralel ilerler)
-- [ ] Birim testleri (Vitest): KDV/tevkifat/iskonto hesapları, cari bakiye, stok maliyeti
-- [ ] Uçtan uca duman testi (Playwright): kayıt → firma → cari → ürün → fatura → tahsilat → rapor
-- [ ] Güvenlik: HTTP başlıkları (CSP, HSTS), girdi doğrulama, dosya yükleme sınırları, tenant izolasyon testi (A firması B’nin verisini göremez)
-- [ ] KVKK: aydınlatma metni, açık rıza, veri dışa aktarma/silme talebi
-- [ ] Performans: kritik sorgulara indeks, sayfalama, `loading.tsx` iskeletleri
+### FAZ 4 — Kalite ve güvenlik ✅ (2026-12-04)
+- [x] **Testler:** 42 birim testi (Vitest); `test:smoke` (muhasebe çekirdeği, 23 kontrol, geri alınır); `test:isolation` (ORM koruması + AI sandbox kaçış denemeleri, 14 kontrol); `test:e2e` (Playwright: güvenlik başlıkları, oturumsuz erişim, kayıt → KVKK onayı → firma kurulumu → cari → denetim kaydı, API korumaları)
+- [x] **CI:** `integration` işi gerçek PostgreSQL 18 üzerinde migration + seed + duman/izolasyon testleri + üretim derlemesiyle E2E
+- [x] **HTTP başlıkları:** CSP, X-Frame-Options, nosniff, Referrer/Permissions-Policy, COOP; üretimde HSTS ve `upgrade-insecure-requests`
+- [x] **Girdi ve hız sınırları:** API gövdesine boyut sınırı (413), dışa aktarma/e-posta/CSV şemalarında alan ve satır sınırları, süreç içi hız sınırı (429). CSV içe aktarma hepsi-ya-da-hiçbiri, satır numaralı hata
+- [x] **AI serbest sorgu (RLS yerine daha sıkı model):** yetkisiz `onmuhasebe_ai_reader` rolü + SECURITY DEFINER fonksiyon, firmaya sabitlenmiş ve commit edilmeyen geçici görünümler. GUC tabanlı RLS seçilmedi: sorgu `set_config` ile firma kimliğini değiştirebilirdi. Maaş verisi yalnız `hr:manage` ile
+- [x] **Denetim kaydı:** `/dashboard/audit` (filtre + sayfalama); oturum açma, şifre değişikliği/sıfırlama, KVKK talepleri dâhil
+- [x] **KVKK:** Aydınlatma Metni ve Kullanım Koşulları, kayıtta ve davet kabulünde zorunlu onay (sürümüyle saklanır), Profilim → Kişisel Verilerim (döküm + silme talebi). Açık rıza istenmedi: hesap verisi sözleşmenin ifası (m.5/2-c) kapsamında
+- [x] **Performans:** cari ekstresi istek üzerine yüklenir, panel toplamları veritabanında, liste sınırları, `(tenant_id, created_at)` indeksleri; ortak `dashboard/loading.tsx` iskeleti tüm alt rotaları kapsar
+
+**Yayın öncesi açık kalanlar**
+- ⚖️ Yasal metinler hukukçu tarafından gözden geçirilmeli; `LEGAL_ENTITY_NAME`, `LEGAL_ENTITY_ADDRESS`, `LEGAL_CONTACT_EMAIL` doldurulmalı; yurt dışı aktarım (barındırma Almanya, e-posta ve Gemini sağlayıcıları) için KVKK m.9 standart sözleşme süreci tamamlanmalı
+- Fatura listesi en yeni 40 kayıtla sınırlı: arama ve sayfalamalı fatura arşivi ekranı gerekli
+- Hız sınırı süreç içi: PM2 küme moduna geçilirse paylaşılan depoya taşınmalı
 
 ### FAZ 5 — VPS’e yayın (≈1–2 gün)
 **Sunucu:** Ubuntu 24.04 LTS, en az 2 vCPU / 4 GB RAM / 40 GB SSD.
 - [ ] Sunucu sertleştirme: ayrı `deploy` kullanıcısı, SSH anahtarı, parola ile girişin kapatılması, `ufw` (22/80/443), `fail2ban`, otomatik güvenlik güncellemeleri
 - [ ] Kurulum: Node.js LTS (NodeSource veya `nvm`), PostgreSQL 18 (yalnızca localhost dinler), Nginx, Certbot, PM2
 - [ ] Veritabanı: ayrı DB kullanıcısı (en az yetki), güçlü parola
+- [ ] **AI sandbox rolü:** uygulama kullanıcısında CREATEROLE yoksa migration'dan önce süper kullanıcıyla
+  `CREATE ROLE onmuhasebe_ai_reader NOLOGIN NOINHERIT; GRANT onmuhasebe_ai_reader TO <app_user> WITH ADMIN OPTION;`
+  (yoksa migration uyarı verip atlar, AI hazır katalogla çalışır). Doğrulama: `npm run test:isolation`
+- [ ] Sunucu saat dilimi: PM2 ortamına `TZ=Europe/Istanbul` (tarih biçimleri sunucu saatine göre)
 - [ ] Uygulama: `/var/www/onmuhasebe` altında `releases/<tarih>` + `current` sembolik bağı (anında geri alma)
 - [ ] `deploy/deploy.sh`: `git fetch` → `npm ci` → `prisma migrate deploy` → `next build` → `pm2 reload` (kesintisiz)
 - [ ] GitHub Actions: `main`’e push → lint + typecheck + build → SSH ile `deploy.sh` (sırlar GitHub Secrets’ta; `.env` yalnız sunucuda)

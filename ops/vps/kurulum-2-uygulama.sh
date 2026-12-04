@@ -48,7 +48,7 @@ if ! nginx -T 2>/dev/null | grep -q "log_format sp_sorgusuz"; then
   echo "ortak Nginx günlük biçimi (sp_sorgusuz) tanımlı değil; ortak kurulum eksik — bu betik onu tanımlamaz" >&2; exit 3
 fi
 CERT="/etc/letsencrypt/live/$DOMAIN/fullchain.pem"
-[[ -r "$CERT" ]] || { echo "sertifika yok: $CERT — önce: sudo certbot certonly --nginx -d $DOMAIN -d www.$DOMAIN" >&2; exit 3; }
+[[ -r "$CERT" ]] || { echo "sertifika yok: $CERT — önce: sudo bash $(dirname "$0")/sertifika.sh $DOMAIN --le-kosullari-kabul" >&2; exit 3; }
 
 echo "== 1) depo"
 if [[ ! -d "$REPO/.git" ]]; then

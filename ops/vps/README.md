@@ -20,6 +20,7 @@ yalnız `onmuhasebe-{yayin,durum,yedek,izle}` betiklerini parolasız çalıştı
 | `durum.sh` → `onmuhasebe-durum uretim` | Salt okunur teşhis (servis, sürüm, sağlık, migration, ortam anahtarları dolu/boş, yedek, izleme) |
 | `yedek.sh` → `onmuhasebe-yedek uretim [--geri-dene]` | Gece yedeği + doğrulama; geçici veritabanına geri yükleme denemesi |
 | `izle.sh` → `onmuhasebe-izle uretim [--durum\|--dene]` | 5 dk'da bir denetim, değişiklikte e-posta |
+| `sertifika.sh <alan> --le-kosullari-kabul` | Geçici HTTP sitesiyle Let's Encrypt sertifikası (kök + www) |
 | `node-kur.sh` | Uygulamaya özel Node (`.node-version`, SHA-256 doğrulamalı) → `/opt/onmuhasebe-node` |
 | `paket.sh`, `migrate.sh`, `db-roller.sql` | Yayın ve kurulumun parçaları (doğrudan çalıştırılmaz) |
 
@@ -34,7 +35,7 @@ yalnız `onmuhasebe-{yayin,durum,yedek,izle}` betiklerini parolasız çalıştı
 
 **0. Ön denetim** (asistan): `ssh otoservisim-vps bash -s < ops/vps/on-denetim.sh` — 3032 / 5440 boş, komşuların sağlığı 200.
 
-**1. DNS** (kullanıcı, hPanel → Alan adları → muhasebecim.pro → DNS): `@` ve `www` için **A kaydı → `2.24.159.39`**
+**1. DNS** (yapıldı 04.12.2026: `@` A → `2.24.159.39`, `www` CNAME → kök; hPanel → Alan adları → muhasebecim.pro → DNS): `@` ve `www` için **A kaydı → `2.24.159.39`**
 (varsa eski A / CNAME kayıtları kaldırılır). Yayılma birkaç dakika–birkaç saat; `nslookup muhasebecim.pro` ile denetlenir.
 
 **2. Betiklerin kopyalanması** (asistan; depo özel, deploy key henüz yok):
@@ -47,9 +48,10 @@ sudo bash /tmp/onmuhasebe-kurulum/kurulum-1-temel.sh
 Sonda yazılan açık anahtar: GitHub → `sistem24/On_Muhasebe` → Settings → Deploy keys → Add key (ad: `onmuhasebe-vps`,
 **Allow write access kapalı**).
 
-**4. Sertifika** (kullanıcı, root; DNS sunucuyu gösterdikten sonra; Let's Encrypt koşullarını kullanıcı kabul eder):
+**4. Sertifika** (kullanıcı, root; DNS sunucuyu gösterdikten sonra; Let's Encrypt koşullarını kullanıcı kabul eder). Sunucunun
+varsayılan sitesi tanımsız adlara 444 döndüğü için düz `certbot --nginx` başarısız olur; betik geçici bir HTTP sitesi açıp kapatır:
 ```bash
-sudo certbot certonly --nginx -d muhasebecim.pro -d www.muhasebecim.pro
+sudo bash /tmp/onmuhasebe-kurulum/sertifika.sh muhasebecim.pro --le-kosullari-kabul
 ```
 
 **5. Uygulama kurulumu** (kullanıcı, root):

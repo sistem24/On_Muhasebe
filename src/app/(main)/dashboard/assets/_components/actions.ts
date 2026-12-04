@@ -192,6 +192,13 @@ export async function executeAssetAssignmentAction(input: z.infer<typeof assignm
     await prisma.$transaction(async (tx) => {
       const asset = await tx.asset.findFirst({ where: { id: d.assetId, tenantId: ctx.tenant.id } });
       if (!asset) throw new Error("Demirbaş bulunamadı.");
+      if (d.employeeId) {
+        const employee = await tx.employee.findFirst({
+          where: { id: d.employeeId, tenantId: ctx.tenant.id },
+          select: { id: true },
+        });
+        if (!employee) throw new Error("Personel bulunamadı.");
+      }
 
       await tx.asset.update({
         where: { id: asset.id, tenantId: ctx.tenant.id },

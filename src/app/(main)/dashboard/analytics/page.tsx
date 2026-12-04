@@ -104,7 +104,6 @@ export default async function AnalyticsPage() {
   return (
     <ReportsCenterView
       data={{
-        dbReady: true,
         stockValuation,
         productionTotalCost,
         payrollTotal,

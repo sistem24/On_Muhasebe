@@ -37,7 +37,6 @@ export default async function EDocumentsPage() {
 
   return (
     <EDocumentsWorkspace
-      dbReady
       config={{
         provider: config?.provider ?? "Uyumsoft",
         environment: config?.environment ?? EIntegratorEnv.TEST,

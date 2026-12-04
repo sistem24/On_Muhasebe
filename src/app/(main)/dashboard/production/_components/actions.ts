@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { AuditAction, ProductionStatus, StockMovementType } from "@/generated/prisma/client";
+import { AccountingError } from "@/lib/accounting/invoice-posting";
+import { assertTenantRefs } from "@/lib/accounting/refs";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
@@ -38,6 +40,14 @@ export async function createBomRecipeAction(input: z.infer<typeof recipeSchema>)
   }
 
   const data = parsed.data;
+  try {
+    await assertTenantRefs(ctx.tenant.id, {
+      productIds: [data.productId, ...data.items.map((item) => item.materialId)],
+    });
+  } catch (err) {
+    if (err instanceof AccountingError) return { ok: false as const, error: err.message };
+    throw err;
+  }
 
   await prisma.$transaction(async (tx) => {
     const created = await tx.bomRecipe.create({

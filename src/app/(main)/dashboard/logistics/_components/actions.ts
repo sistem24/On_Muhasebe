@@ -15,6 +15,7 @@ import {
 import { InvoiceCalcError } from "@/lib/accounting/invoice-calc";
 import { AccountingError, type PostInvoiceLine, postInvoice } from "@/lib/accounting/invoice-posting";
 import { dec } from "@/lib/accounting/money";
+import { assertTenantRefs } from "@/lib/accounting/refs";
 import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
@@ -86,6 +87,14 @@ export async function createQuoteAction(input: z.infer<typeof quoteSchema>) {
   }
 
   const data = parsed.data;
+  try {
+    await assertTenantRefs(ctx.tenant.id, {
+      counterpartyId: data.counterpartyId,
+      productIds: data.items.map((i) => i.productId),
+    });
+  } catch (err) {
+    return { ok: false as const, error: accountingMessage(err, "Kayıt doğrulanamadı.") };
+  }
   let subtotal = 0;
   let vatTotal = 0;
   let totalCost = 0;
@@ -245,6 +254,11 @@ export async function createOrderAction(input: z.infer<typeof orderSchema>) {
   }
 
   const d = parsed.data;
+  try {
+    await assertTenantRefs(ctx.tenant.id, { counterpartyId: d.counterpartyId, productIds: [d.productId] });
+  } catch (err) {
+    return { ok: false as const, error: accountingMessage(err, "Kayıt doğrulanamadı.") };
+  }
   const totalAmount = d.quantity * d.unitPrice * (1 + d.vatRate / 100);
 
   await prisma.$transaction(async (tx) => {
@@ -292,6 +306,11 @@ export async function createWaybillAction(input: z.infer<typeof waybillSchema>) 
   }
 
   const d = parsed.data;
+  try {
+    await assertTenantRefs(ctx.tenant.id, { counterpartyId: d.counterpartyId, productIds: [d.productId] });
+  } catch (err) {
+    return { ok: false as const, error: accountingMessage(err, "Kayıt doğrulanamadı.") };
+  }
 
   try {
     await prisma.$transaction(async (tx) => {

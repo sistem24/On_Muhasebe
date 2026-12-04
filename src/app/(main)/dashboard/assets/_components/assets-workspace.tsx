@@ -68,7 +68,6 @@ export interface AssignmentLogRow {
 }
 
 interface AssetsWorkspaceProps {
-  dbReady: boolean;
   vehicles: VehicleRow[];
   maintenances: MaintenanceRow[];
   assets: AssetRow[];
@@ -82,14 +81,7 @@ const ASSET_STATUS_META: Record<AssetStatus, { label: string; tone: StatusTone }
   SCRAPPED: { label: "Hurda", tone: "destructive" },
 };
 
-export function AssetsWorkspace({
-  dbReady,
-  vehicles,
-  maintenances,
-  assets,
-  assignmentLogs,
-  employees,
-}: AssetsWorkspaceProps) {
+export function AssetsWorkspace({ vehicles, maintenances, assets, assignmentLogs, employees }: AssetsWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
 
   const [plate, setPlate] = useState("");
@@ -120,17 +112,8 @@ export function AssetsWorkspace({
   const upcomingVehicleAlerts = vehicles.filter((v) => v.upcomingAlerts.length > 0);
   const scrappedAssets = assets.filter((a) => a.status === "SCRAPPED");
 
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
-
   function onAddVehicle(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createVehicleAction({
         plate,
@@ -152,7 +135,6 @@ export function AssetsWorkspace({
 
   function onAddMaintenance(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await recordVehicleMaintenanceAction({
         vehicleId: mVehicleId,
@@ -174,7 +156,6 @@ export function AssetsWorkspace({
 
   function onAddAsset(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createAssetAction({
         code: assetCode,
@@ -196,7 +177,6 @@ export function AssetsWorkspace({
 
   function onExecuteAssignment(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await executeAssetAssignmentAction({
         assetId: assignAssetId,

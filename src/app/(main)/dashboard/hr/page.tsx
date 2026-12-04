@@ -59,7 +59,6 @@ export default async function HrPage() {
 
   return (
     <HrWorkspace
-      dbReady
       employees={employees.map((e) => {
         const entitled = calcEntitledDays(e.hireDate);
         const used = e.leaves.reduce((s, l) => s + Number(l.daysCount), 0);

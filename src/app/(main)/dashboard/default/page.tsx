@@ -4,6 +4,7 @@ import { APP_CONFIG } from "@/config/app-config";
 import { dec } from "@/lib/accounting/money";
 import { monthlySeries, summarizeInvoices } from "@/lib/accounting/reporting";
 import { prisma } from "@/lib/prisma";
+import { navItemsWithoutPermission } from "@/lib/rbac";
 import { requireTenantContext } from "@/lib/tenant-context";
 
 import { DashboardOverview } from "./_components/dashboard-overview";
@@ -63,8 +64,8 @@ export default async function DashboardDefaultPage() {
 
   return (
     <DashboardOverview
+      hiddenModules={[...ctx.tenant.hiddenModules, ...navItemsWithoutPermission(ctx.permissions)]}
       data={{
-        dbReady: true,
         totalSales,
         totalPurchases,
         totalCollections,

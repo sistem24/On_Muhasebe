@@ -53,7 +53,6 @@ export default async function LogisticsPage() {
 
   return (
     <LogisticsWorkspace
-      dbReady
       counterparties={counterparties}
       products={products.map((p) => ({
         id: p.id,

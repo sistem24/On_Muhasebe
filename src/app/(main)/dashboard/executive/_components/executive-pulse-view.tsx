@@ -28,7 +28,6 @@ export interface PulseSlide {
 }
 
 export interface ExecutivePulseData {
-  dbReady: boolean;
   tenantName: string;
   cashBalance: number;
   bankBalance: number;
@@ -109,7 +108,7 @@ export function ExecutivePulseView({ data }: { data: ExecutivePulseData }) {
       <PageHeader
         title="Patron Paneli — İşletmenin Finansal Nabzı"
         description="Tarih aralığına göre nakit, banka, 30 günlük çek yükümlülüğü, vadesi geçen alacaklar ve canlı sunum modu."
-        badge={<StatusBadge label={data.dbReady ? "Canlı Veriler" : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label="Canlı Veriler" tone="info" />}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button type="button" size="sm" variant="outline" onClick={handleDownloadPptx} disabled={downloadingPptx}>

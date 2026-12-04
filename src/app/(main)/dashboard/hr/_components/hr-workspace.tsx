@@ -67,7 +67,6 @@ export interface LeaveRow {
 }
 
 interface HrWorkspaceProps {
-  dbReady: boolean;
   employees: EmployeeRow[];
   payments: PaymentRow[];
   attendance: AttendanceRow[];
@@ -85,7 +84,6 @@ const ATTENDANCE_SHORT: Record<AttendanceStatus, { code: string; label: string; 
 };
 
 export function HrWorkspace({
-  dbReady,
   employees,
   payments,
   attendance,
@@ -134,17 +132,8 @@ export function HrWorkspace({
     });
   }, [attendance, employees, selectedMonth]);
 
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
-
   function onAddEmployee(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createEmployeeAction({
         firstName,
@@ -167,7 +156,6 @@ export function HrWorkspace({
 
   function onAddPayment(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createEmployeePaymentAction({
         employeeId: payEmpId,
@@ -188,7 +176,6 @@ export function HrWorkspace({
 
   function onBulkAttendance(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await recordBulkAttendanceAction({
         date: attDate,
@@ -207,7 +194,6 @@ export function HrWorkspace({
 
   function onAddLeave(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createLeaveRecordAction({
         employeeId: leaveEmpId,
@@ -231,7 +217,7 @@ export function HrWorkspace({
       <PageHeader
         title="Personel, Bordro & Puantaj"
         description="Personel kartları, maaş/avans ödemeleri, tek tuşla toplu yoklama, 1–31 aylık puantaj ve yıllık izin yönetimi."
-        badge={<StatusBadge label={dbReady ? `${employees.length} Personel` : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label={`${employees.length} Personel`} tone="info" />}
       />
 
       <Tabs defaultValue="employees" className="gap-4">

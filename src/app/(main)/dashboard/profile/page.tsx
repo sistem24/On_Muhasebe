@@ -1,119 +1,81 @@
-import { LockKeyhole } from "lucide-react";
+import { headers } from "next/headers";
+
 import type { Metadata } from "next";
 
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { Separator } from "@/components/ui/separator";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { APP_CONFIG } from "@/config/app-config";
+import { auth } from "@/lib/auth";
+import { prisma, prismaUnscoped } from "@/lib/prisma";
+import { requireTenantContext } from "@/lib/tenant-context";
 
-import { profile } from "./_components/profile-data";
-import { ProfileDocuments } from "./_components/profile-documents";
-import { EmploymentDetails } from "./_components/profile-employment-details";
-import { ProfileHeader } from "./_components/profile-header";
-import { ProfileOverview } from "./_components/profile-overview";
-import { PersonalDetails } from "./_components/profile-personal-details";
-import { ProfileStatusSidebar } from "./_components/profile-status-sidebar";
-import { TimeOffDetails } from "./_components/profile-time-off-details";
+import { ProfileView } from "./_components/profile-view";
 
 export const metadata: Metadata = {
-  title: "Open Source Employee Profile Dashboard with shadcn/ui",
-  description:
-    "Explore an open source employee profile dashboard with personal details, employment information, time off, documents, and reporting lines.",
-  alternates: {
-    canonical: "/dashboard/profile",
-  },
+  title: `Profilim | ${APP_CONFIG.name}`,
+  description: "Hesap bilgileriniz, şifreniz ve açık oturumlarınız.",
+  robots: { index: false },
 };
 
-export default function Page() {
+const fmtDateTime = (d: Date) =>
+  new Intl.DateTimeFormat("tr-TR", { dateStyle: "medium", timeStyle: "short" }).format(d);
+
+/** Tarayıcı bilgisinden okunabilir kısa bir cihaz etiketi. */
+function describeAgent(ua: string | null): string {
+  if (!ua) return "Bilinmeyen cihaz";
+  let browser = "Tarayıcı";
+  if (ua.includes("Edg/")) browser = "Edge";
+  else if (ua.includes("Chrome/")) browser = "Chrome";
+  else if (ua.includes("Firefox/")) browser = "Firefox";
+  else if (ua.includes("Safari/")) browser = "Safari";
+  let os = "";
+  if (ua.includes("Windows")) os = "Windows";
+  else if (ua.includes("Android")) os = "Android";
+  else if (ua.includes("iPhone") || ua.includes("iPad")) os = "iOS";
+  else if (ua.includes("Mac OS")) os = "macOS";
+  else if (ua.includes("Linux")) os = "Linux";
+  return os ? `${browser} · ${os}` : browser;
+}
+
+function describeIp(ip: string | null): string {
+  if (!ip) return "—";
+  const isLoopback = ip === "::1" || ip.startsWith("127.") || /^[0:]+1?$/.test(ip);
+  return isLoopback ? "Yerel" : ip;
+}
+
+export default async function ProfilePage() {
+  // Her kullanıcı kendi profilini görür; ek izin gerekmez.
+  const ctx = await requireTenantContext();
+  const current = await auth.api.getSession({ headers: await headers() });
+
+  const [user, sessions] = await Promise.all([
+    // tenant-scope-scan: ok — oturum kullanıcısının kendi kaydı
+    prisma.user.findUnique({
+      where: { id: ctx.user.id },
+      select: { name: true, email: true, emailVerified: true, createdAt: true },
+    }),
+    prismaUnscoped.session.findMany({
+      where: { userId: ctx.user.id, expiresAt: { gt: new Date() } },
+      select: { id: true, createdAt: true, updatedAt: true, ipAddress: true, userAgent: true },
+      orderBy: { updatedAt: "desc" },
+    }),
+  ]);
+
   return (
-    <div className="flex flex-col gap-4 py-4" data-content-padding="false">
-      <Breadcrumb className="px-4">
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <span>Dashboard</span>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <span>People</span>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <span>Employee directory</span>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <span>{profile.name}</span>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>Profile details</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-      <ProfileHeader profile={profile} />
-
-      <Tabs className="min-h-0 flex-1 gap-0" defaultValue="overview">
-        <div className="touch-pan-x scrollbar-none overflow-x-auto overscroll-x-contain border-y">
-          <TabsList
-            className="w-max min-w-full justify-start gap-4 px-4 *:data-[slot=tabs-trigger]:flex-none"
-            variant="line"
-          >
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="personal">Personal</TabsTrigger>
-            <TabsTrigger value="employment">Employment</TabsTrigger>
-            <TabsTrigger value="compensation">Compensation</TabsTrigger>
-            <TabsTrigger value="time-off">Time off</TabsTrigger>
-            <TabsTrigger value="documents">Documents</TabsTrigger>
-          </TabsList>
-        </div>
-
-        <div className="px-4 md:px-6">
-          <TabsContent value="overview">
-            <div className="grid lg:grid-cols-[minmax(0,1fr)_auto_18rem]">
-              <div className="py-4 lg:pr-6">
-                <ProfileOverview profile={profile} />
-              </div>
-              <Separator className="hidden lg:block" orientation="vertical" />
-              <div className="py-4 lg:pl-6">
-                <ProfileStatusSidebar profile={profile} />
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent className="py-4" value="personal">
-            <PersonalDetails profile={profile} />
-          </TabsContent>
-
-          <TabsContent className="py-4" value="employment">
-            <EmploymentDetails profile={profile} />
-          </TabsContent>
-
-          <TabsContent className="py-4" value="compensation">
-            <div className="flex items-start gap-3">
-              <LockKeyhole aria-hidden="true" className="text-muted-foreground size-4" />
-              <div>
-                <p className="text-body font-medium">Restricted information</p>
-                <p className="text-muted-foreground text-body mt-0.5">
-                  Visible to people administrators and authorized finance roles.
-                </p>
-              </div>
-            </div>
-          </TabsContent>
-
-          <TabsContent className="py-4" value="time-off">
-            <TimeOffDetails profile={profile} />
-          </TabsContent>
-
-          <TabsContent className="py-4" value="documents">
-            <ProfileDocuments documents={profile.documents} />
-          </TabsContent>
-        </div>
-      </Tabs>
-    </div>
+    <ProfileView
+      user={{
+        name: user?.name ?? ctx.user.name,
+        email: user?.email ?? ctx.user.email,
+        emailVerified: user?.emailVerified ?? false,
+        memberSince: user ? fmtDateTime(user.createdAt) : "",
+        roleName: ctx.user.roleName,
+        tenantName: ctx.tenant.name,
+      }}
+      sessions={sessions.map((s) => ({
+        id: s.id,
+        device: describeAgent(s.userAgent),
+        ipAddress: describeIp(s.ipAddress),
+        lastActive: fmtDateTime(s.updatedAt),
+        isCurrent: s.id === current?.session.id,
+      }))}
+    />
   );
 }

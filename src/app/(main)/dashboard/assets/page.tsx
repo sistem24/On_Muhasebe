@@ -69,7 +69,6 @@ export default async function AssetsPage() {
 
   return (
     <AssetsWorkspace
-      dbReady
       vehicles={vehicles.map((v) => ({
         id: v.id,
         plate: v.plate,

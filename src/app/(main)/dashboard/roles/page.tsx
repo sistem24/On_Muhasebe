@@ -35,5 +35,5 @@ export default async function RolesPage() {
     permissionCodes: role.permissions.map((rp) => rp.permission.code),
   }));
 
-  return <RbacManager roles={rows} dbReady />;
+  return <RbacManager roles={rows} />;
 }

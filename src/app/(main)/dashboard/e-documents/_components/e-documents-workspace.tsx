@@ -38,7 +38,6 @@ export interface PendingInvoiceRow {
 }
 
 interface EDocumentsWorkspaceProps {
-  dbReady: boolean;
   config: {
     provider: string;
     environment: EIntegratorEnv;
@@ -59,7 +58,7 @@ const STATUS_META: Record<EDocumentStatus, { label: string; tone: StatusTone }> 
   ERROR: { label: "Hata", tone: "destructive" },
 };
 
-export function EDocumentsWorkspace({ dbReady, config, documents, pendingInvoices }: EDocumentsWorkspaceProps) {
+export function EDocumentsWorkspace({ config, documents, pendingInvoices }: EDocumentsWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
 
   const [provider, setProvider] = useState(config.provider);
@@ -73,17 +72,8 @@ export function EDocumentsWorkspace({ dbReady, config, documents, pendingInvoice
   const outboundDocs = documents.filter((d) => d.direction === "OUTBOUND");
   const inboundDocs = documents.filter((d) => d.direction === "INBOUND");
 
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda entegratör işlemi yapılmaz.");
-      return false;
-    }
-    return true;
-  }
-
   function onSaveConfig(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await saveEIntegratorConfigAction({
         provider,
@@ -104,7 +94,6 @@ export function EDocumentsWorkspace({ dbReady, config, documents, pendingInvoice
   }
 
   function onSend(invoiceId: string, kind: "E_FATURA" | "E_ARSIV") {
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await sendEInvoiceAction(invoiceId, kind);
       if (!res.ok) {
@@ -116,7 +105,6 @@ export function EDocumentsWorkspace({ dbReady, config, documents, pendingInvoice
   }
 
   function onSyncInbound() {
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await syncInboundEDocumentsAction();
       if (!res.ok) {

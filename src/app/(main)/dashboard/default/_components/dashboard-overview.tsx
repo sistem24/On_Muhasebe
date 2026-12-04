@@ -41,7 +41,6 @@ const MONTHLY_CHART_CONFIG = {
 } satisfies ChartConfig;
 
 export interface DashboardSummaryData {
-  dbReady: boolean;
   totalSales: number;
   totalPurchases: number;
   totalCollections: number;
@@ -68,7 +67,22 @@ export interface DashboardSummaryData {
   }>;
 }
 
-export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
+const QUICK_LINKS = [
+  { href: "/dashboard/invoice", label: "Yeni Satış / Alış Faturası Kes" },
+  { href: "/dashboard/crm", label: "Cari Tahsilat / Ödeme Gir" },
+  { href: "/dashboard/production", label: "Üretim & Malzeme İhtiyaç Analizi" },
+  { href: "/dashboard/analytics", label: "Kârlılık & Rapor Merkezi" },
+];
+
+export function DashboardOverview({
+  data,
+  hiddenModules,
+}: {
+  data: DashboardSummaryData;
+  /** Firmanın kapattığı ve kullanıcının izni olmayan modüller (menüyle aynı liste). */
+  hiddenModules: string[];
+}) {
+  const canOpen = (href: string) => !hiddenModules.includes(href.split("/")[2] ?? "");
   const [criticalOpen, setCriticalOpen] = useState(data.criticalProducts.length > 0);
 
   const summaryCards = [
@@ -121,18 +135,15 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
       <PageHeader
         title="Kontrol Paneli"
         description="İşletmenizin satış, alış, nakit, stok uyarıları ve günlük operasyon özeti."
-        badge={
-          <StatusBadge
-            label={data.dbReady ? "Canlı Özet" : "Önizleme Modu"}
-            tone={data.dbReady ? "success" : "warning"}
-          />
-        }
+        badge={<StatusBadge label="Canlı Özet" tone="success" />}
         actions={
-          <Button asChild size="sm">
-            <Link href="/dashboard/executive" prefetch={false}>
-              Firmanın Nabzı (Patron Paneli)
-            </Link>
-          </Button>
+          canOpen("/dashboard/executive") ? (
+            <Button asChild size="sm">
+              <Link href="/dashboard/executive" prefetch={false}>
+                Firmanın Nabzı (Patron Paneli)
+              </Link>
+            </Button>
+          ) : null
         }
       />
 
@@ -146,11 +157,13 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
                 .map((p) => `${p.name} (Mevcut: ${p.stockQuantity} / Kritik: ${p.criticalLevel} ${p.unit})`)
                 .join(" • ")}
             </span>
-            <Button asChild size="sm" variant="outline">
-              <Link href="/dashboard/products" prefetch={false}>
-                Stoklara Git
-              </Link>
-            </Button>
+            {canOpen("/dashboard/products") ? (
+              <Button asChild size="sm" variant="outline">
+                <Link href="/dashboard/products" prefetch={false}>
+                  Stoklara Git
+                </Link>
+              </Button>
+            ) : null}
           </AlertDescription>
         </Alert>
       ) : null}
@@ -185,19 +198,21 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
             <Button type="button" variant="outline" onClick={() => setCriticalOpen(false)}>
               Kapat
             </Button>
-            <Button asChild>
-              <Link href="/dashboard/products" prefetch={false}>
-                Stok Yönetimine Git
-              </Link>
-            </Button>
+            {canOpen("/dashboard/products") ? (
+              <Button asChild>
+                <Link href="/dashboard/products" prefetch={false}>
+                  Stok Yönetimine Git
+                </Link>
+              </Button>
+            ) : null}
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {summaryCards.map((card) => (
-          <Link key={card.label} href={card.href} prefetch={false} className="group block">
-            <Card className="group-hover:border-primary/40 transition-colors">
+        {summaryCards.map((card) => {
+          const content = (
+            <Card key={card.label} className="group-hover:border-primary/40 transition-colors">
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between">
                   <Typography variant="caption">{card.label}</Typography>
@@ -208,8 +223,16 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
                 </CardTitle>
               </CardHeader>
             </Card>
-          </Link>
-        ))}
+          );
+          // İzin yoksa kart bilgi olarak görünür ama yetkisiz ekrana götürmez.
+          return canOpen(card.href) ? (
+            <Link key={card.label} href={card.href} prefetch={false} className="group block">
+              {content}
+            </Link>
+          ) : (
+            <div key={card.label}>{content}</div>
+          );
+        })}
       </div>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -262,26 +285,13 @@ export function DashboardOverview({ data }: { data: DashboardSummaryData }) {
             </div>
 
             <div className="grid grid-cols-1 gap-2">
-              <Button asChild variant="outline" size="sm" className="justify-start">
-                <Link href="/dashboard/invoice" prefetch={false}>
-                  Yeni Satış / Alış Faturası Kes
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="justify-start">
-                <Link href="/dashboard/crm" prefetch={false}>
-                  Cari Tahsilat / Ödeme Gir
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="justify-start">
-                <Link href="/dashboard/production" prefetch={false}>
-                  Üretim & Malzeme İhtiyaç Analizi
-                </Link>
-              </Button>
-              <Button asChild variant="outline" size="sm" className="justify-start">
-                <Link href="/dashboard/analytics" prefetch={false}>
-                  12 Aylık Kârlılık & Rapor Merkezi
-                </Link>
-              </Button>
+              {QUICK_LINKS.filter((link) => canOpen(link.href)).map((link) => (
+                <Button key={link.href} asChild variant="outline" size="sm" className="justify-start">
+                  <Link href={link.href} prefetch={false}>
+                    {link.label}
+                  </Link>
+                </Button>
+              ))}
             </div>
           </CardContent>
         </Card>

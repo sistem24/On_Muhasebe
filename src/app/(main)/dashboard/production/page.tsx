@@ -38,7 +38,6 @@ export default async function ProductionPage() {
 
   return (
     <ProductionWorkspace
-      dbReady
       products={products.map((p) => ({
         id: p.id,
         code: p.code,

@@ -68,7 +68,6 @@ export interface WaybillRow {
 }
 
 interface LogisticsWorkspaceProps {
-  dbReady: boolean;
   counterparties: Array<{ id: string; name: string }>;
   products: Array<{
     id: string;
@@ -97,14 +96,7 @@ const WAYBILL_META: Record<WaybillStatus, { label: string; tone: StatusTone }> =
   INVOICED: { label: "Tam Faturalandı", tone: "success" },
 };
 
-export function LogisticsWorkspace({
-  dbReady,
-  counterparties,
-  products,
-  quotes,
-  orders,
-  waybills,
-}: LogisticsWorkspaceProps) {
+export function LogisticsWorkspace({ counterparties, products, quotes, orders, waybills }: LogisticsWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
 
   const [minMarginFilter, setMinMarginFilter] = useState("0");
@@ -145,14 +137,6 @@ export function LogisticsWorkspace({
   const unbilledSalesWaybills = waybills.filter((w) => w.direction === "SALES" && w.status !== "INVOICED");
   const unbilledPurchaseWaybills = waybills.filter((w) => w.direction === "PURCHASE" && w.status !== "INVOICED");
 
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
-
   function handleSelectQuoteProduct(productId: string) {
     setQuoteProduct(productId);
     const prod = products.find((p) => p.id === productId);
@@ -164,7 +148,6 @@ export function LogisticsWorkspace({
 
   function onAddQuote(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createQuoteAction({
         quoteNumber: quoteNo,
@@ -191,7 +174,6 @@ export function LogisticsWorkspace({
   }
 
   function onQuoteDecision(id: string, decision: "APPROVED" | "REJECTED") {
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await updateQuoteDecisionAction(id, decision, rejectReasons[id]);
       if (!res.ok) {
@@ -203,7 +185,6 @@ export function LogisticsWorkspace({
   }
 
   function onConvertQuote(id: string) {
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await convertQuoteToInvoiceAction(id);
       if (!res.ok) {
@@ -216,7 +197,6 @@ export function LogisticsWorkspace({
 
   function onAddOrder(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createOrderAction({
         orderNumber: orderNo,
@@ -238,7 +218,6 @@ export function LogisticsWorkspace({
 
   function onAddWaybill(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createWaybillAction({
         waybillNumber: wbNo,
@@ -259,7 +238,6 @@ export function LogisticsWorkspace({
   }
 
   function onPartialInvoice(waybill: WaybillRow) {
-    if (!guardPreview()) return;
     const lines = waybill.items.map((it) => ({
       waybillItemId: it.id,
       invoiceQty: Number(partialQtyMap[it.id] ?? it.shippedQty - it.invoicedQty),

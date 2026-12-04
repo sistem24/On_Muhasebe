@@ -35,7 +35,6 @@ export interface AllOperationRow {
 }
 
 export interface ReportsCenterData {
-  dbReady: boolean;
   monthlyProfit: MonthlyProfitRow[];
   distributions: TransactionDistributionRow[];
   operations: AllOperationRow[];
@@ -50,7 +49,7 @@ export function ReportsCenterView({ data }: { data: ReportsCenterData }) {
       <PageHeader
         title="Raporlar & Yönetici Rapor Merkezi"
         description="12 aylık kârlılık ve stok dengesi, satılan mal maliyeti, işlem dağılımları ve tüm işlem listesi."
-        badge={<StatusBadge label={data.dbReady ? "Canlı Raporlama" : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label="Canlı Raporlama" tone="info" />}
       />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

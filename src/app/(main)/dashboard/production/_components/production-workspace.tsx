@@ -57,13 +57,12 @@ export interface ProductionOrderRow {
 }
 
 interface ProductionWorkspaceProps {
-  dbReady: boolean;
   products: ProductionProductOption[];
   recipes: BomRecipeRow[];
   orders: ProductionOrderRow[];
 }
 
-export function ProductionWorkspace({ dbReady, products, recipes, orders }: ProductionWorkspaceProps) {
+export function ProductionWorkspace({ products, recipes, orders }: ProductionWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
 
   const finishedProducts = products.filter((p) => p.kind === "FINISHED_GOOD" || p.kind === "COMMERCIAL_GOOD");
@@ -101,17 +100,8 @@ export function ProductionWorkspace({ dbReady, products, recipes, orders }: Prod
     return { rows, totalCost, hasShortage };
   }, [selectedRecipe, plannedQty]);
 
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
-
   function onCreateRecipe(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createBomRecipeAction({
         productId: recipeProductId,
@@ -130,7 +120,6 @@ export function ProductionWorkspace({ dbReady, products, recipes, orders }: Prod
 
   function onExecuteProduction(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await executeProductionOrderAction({
         recipeId: selectedRecipeId,
@@ -151,7 +140,7 @@ export function ProductionWorkspace({ dbReady, products, recipes, orders }: Prod
       <PageHeader
         title="Üretim Yönetimi (MRP)"
         description="Üretim reçeteleri (BOM), fire oranı, malzeme ihtiyaç analizi ve atomik üretim fişleri."
-        badge={<StatusBadge label={dbReady ? `${recipes.length} Reçete` : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label={`${recipes.length} Reçete`} tone="info" />}
       />
 
       <Tabs defaultValue="mrp" className="gap-4">

@@ -90,7 +90,6 @@ export default async function ExecutivePage() {
   return (
     <ExecutivePulseView
       data={{
-        dbReady: true,
         tenantName: ctx.tenant.name,
         cashBalance,
         bankBalance,

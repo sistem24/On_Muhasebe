@@ -35,7 +35,6 @@ export interface HolidayRow {
 }
 
 interface WorkCalendarWorkspaceProps {
-  dbReady: boolean;
   schedule: {
     workDays: string[];
     dailyHours: number;
@@ -45,7 +44,7 @@ interface WorkCalendarWorkspaceProps {
   holidays: HolidayRow[];
 }
 
-export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalendarWorkspaceProps) {
+export function WorkCalendarWorkspace({ schedule, holidays }: WorkCalendarWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
 
   const [workDays, setWorkDays] = useState<string[]>(schedule.workDays);
@@ -57,17 +56,8 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
   const [holidayName, setHolidayName] = useState("");
   const [isFullDay, setIsFullDay] = useState(true);
 
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
-
   function onSaveSchedule(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await updateWorkScheduleAction({
         workDays,
@@ -85,7 +75,6 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
 
   function onAddHoliday(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createHolidayAction({
         date: holidayDate,
@@ -102,7 +91,6 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
   }
 
   function onDeleteHoliday(id: string) {
-    if (!guardPreview()) return;
     startTransition(async () => {
       await deleteHolidayAction(id);
       toast.success("Tatil kaydı silindi.");
@@ -114,7 +102,7 @@ export function WorkCalendarWorkspace({ dbReady, schedule, holidays }: WorkCalen
       <PageHeader
         title="Çalışma Takvimi & Resmi Tatiller"
         description="Haftalık normal mesai günleri, günlük saat, mola süresi, fazla mesai katsayısı ve resmi tatil takvimi."
-        badge={<StatusBadge label={dbReady ? `${holidays.length} Tatil Günü` : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label={`${holidays.length} Tatil Günü`} tone="info" />}
       />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">

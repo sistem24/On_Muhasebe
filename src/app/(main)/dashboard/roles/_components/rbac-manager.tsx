@@ -38,10 +38,9 @@ export interface TenantRoleRow {
 
 interface RbacManagerProps {
   roles: TenantRoleRow[];
-  dbReady: boolean;
 }
 
-export function RbacManager({ roles, dbReady }: RbacManagerProps) {
+export function RbacManager({ roles }: RbacManagerProps) {
   const [isPending, startTransition] = useTransition();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
@@ -50,10 +49,6 @@ export function RbacManager({ roles, dbReady }: RbacManagerProps) {
 
   function handleCreateRole(e: React.FormEvent) {
     e.preventDefault();
-    if (!dbReady) {
-      toast.info("Önizleme modunda rol oluşturulamaz.");
-      return;
-    }
 
     startTransition(async () => {
       const res = await createRoleAction({
@@ -74,10 +69,6 @@ export function RbacManager({ roles, dbReady }: RbacManagerProps) {
   }
 
   function handlePermissionToggle(roleId: string, code: string, enabled: boolean) {
-    if (!dbReady) {
-      toast.info("Önizleme modunda yetki güncellenemez.");
-      return;
-    }
     startTransition(async () => {
       const res = await toggleRolePermissionAction(roleId, code, enabled);
       if (!res.ok) {
@@ -93,7 +84,7 @@ export function RbacManager({ roles, dbReady }: RbacManagerProps) {
       <PageHeader
         title="Roller & Yetkiler (RBAC)"
         description="Modül bazlı erişim yetkilerini firma rolleri üzerinden yönetin."
-        badge={<StatusBadge label={dbReady ? "Canlı RBAC" : "Önizleme Modu"} tone={dbReady ? "success" : "warning"} />}
+        badge={<StatusBadge label="Canlı RBAC" tone="success" />}
         actions={
           <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>

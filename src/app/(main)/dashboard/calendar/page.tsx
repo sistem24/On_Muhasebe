@@ -27,7 +27,6 @@ export default async function CalendarPage() {
 
   return (
     <WorkCalendarWorkspace
-      dbReady
       schedule={{
         workDays: Array.isArray(config?.workDays) ? (config.workDays as string[]) : ["MON", "TUE", "WED", "THU", "FRI"],
         dailyHours: config ? Number(config.dailyHours) : 8,

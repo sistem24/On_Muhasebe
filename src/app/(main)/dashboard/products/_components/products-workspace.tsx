@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 
-import { AlertTriangle, History, Loader2, Package, Plus, RefreshCw } from "lucide-react";
+import { AlertTriangle, History, Loader2, Package, Pencil, Plus, RefreshCw } from "lucide-react";
 import { toast } from "sonner";
 
 import { MoneyText } from "@/components/shared/money-text";
@@ -19,6 +19,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import { createProductAction, recordStockCountAction, updateProductPriceAction } from "./actions";
+import { ProductEditDialog } from "./product-edit-dialog";
 
 export interface ProductRow {
   id: string;
@@ -32,6 +33,7 @@ export interface ProductRow {
   currency: string;
   stockQuantity: number;
   criticalLevel: number;
+  isActive: boolean;
 }
 
 export interface PriceHistoryRow {
@@ -57,7 +59,6 @@ export interface MovementRow {
 }
 
 interface ProductsWorkspaceProps {
-  dbReady: boolean;
   products: ProductRow[];
   priceHistory: PriceHistoryRow[];
   movements: MovementRow[];
@@ -70,7 +71,7 @@ const KIND_META: Record<ProductRow["kind"], { label: string; tone: StatusTone }>
   SERVICE: { label: "Hizmet", tone: "muted" },
 };
 
-export function ProductsWorkspace({ dbReady, products, priceHistory, movements }: ProductsWorkspaceProps) {
+export function ProductsWorkspace({ products, priceHistory, movements }: ProductsWorkspaceProps) {
   const [isPending, startTransition] = useTransition();
 
   const [code, setCode] = useState("");
@@ -83,27 +84,20 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
   const [openingStock, setOpeningStock] = useState("0");
   const [criticalLevel, setCriticalLevel] = useState("5");
 
-  const [priceProductId, setPriceProductId] = useState(products[0]?.id ?? "");
+  const activeProducts = products.filter((p) => p.isActive);
+  const [editing, setEditing] = useState<ProductRow | null>(null);
+  const [priceProductId, setPriceProductId] = useState(activeProducts[0]?.id ?? "");
   const [nextPurchase, setNextPurchase] = useState("");
   const [nextSale, setNextSale] = useState("");
 
-  const [countProductId, setCountProductId] = useState(products.find((p) => p.kind !== "SERVICE")?.id ?? "");
+  const [countProductId, setCountProductId] = useState(activeProducts.find((p) => p.kind !== "SERVICE")?.id ?? "");
   const [countedQty, setCountedQty] = useState("");
   const [countNotes, setCountNotes] = useState("");
 
-  const criticalProducts = products.filter((p) => p.kind !== "SERVICE" && p.stockQuantity < p.criticalLevel);
-
-  function guardPreview(): boolean {
-    if (!dbReady) {
-      toast.info("Önizleme modunda veritabanı kaydı yapılmaz.");
-      return false;
-    }
-    return true;
-  }
+  const criticalProducts = activeProducts.filter((p) => p.kind !== "SERVICE" && p.stockQuantity < p.criticalLevel);
 
   function onAddProduct(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await createProductAction({
         code,
@@ -129,7 +123,6 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
 
   function onUpdatePrice(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await updateProductPriceAction({
         productId: priceProductId,
@@ -148,7 +141,6 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
 
   function onRecordCount(e: React.FormEvent) {
     e.preventDefault();
-    if (!guardPreview()) return;
     startTransition(async () => {
       const res = await recordStockCountAction({
         productId: countProductId,
@@ -170,7 +162,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
       <PageHeader
         title="Stok & Hizmet Yönetimi"
         description="Ticari mal, hammadde, mamul ve hizmet kartları, fiyat değişiklik geçmişi, sayım ve kritik stok takibi."
-        badge={<StatusBadge label={dbReady ? `${products.length} Kart` : "Önizleme Modu"} tone="info" />}
+        badge={<StatusBadge label={`${activeProducts.length} aktif kart`} tone="info" />}
       />
 
       {criticalProducts.length > 0 ? (
@@ -290,6 +282,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                     <TableHead className="text-right">KDV</TableHead>
                     <TableHead className="text-right">Stok</TableHead>
                     <TableHead>Durum</TableHead>
+                    <TableHead className="w-24" />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -299,7 +292,10 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                     return (
                       <TableRow key={p.id}>
                         <TableCell className="text-caption font-mono">{p.code}</TableCell>
-                        <TableCell className="font-medium">{p.name}</TableCell>
+                        <TableCell className="font-medium">
+                          {p.name}
+                          {p.isActive ? null : <StatusBadge label="Pasif" tone="muted" className="ml-2" />}
+                        </TableCell>
                         <TableCell>
                           <StatusBadge label={meta.label} tone={meta.tone} />
                         </TableCell>
@@ -325,6 +321,12 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                             <StatusBadge label="Yeterli" tone="success" />
                           )}
                         </TableCell>
+                        <TableCell className="text-right">
+                          <Button type="button" variant="ghost" size="sm" onClick={() => setEditing(p)}>
+                            <Pencil className="size-3.5" />
+                            Düzenle
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   })}
@@ -349,7 +351,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                       <SelectValue placeholder="Seçiniz" />
                     </SelectTrigger>
                     <SelectContent>
-                      {products.map((p) => (
+                      {activeProducts.map((p) => (
                         <SelectItem key={p.id} value={p.id}>
                           {p.code} — {p.name}
                         </SelectItem>
@@ -440,7 +442,7 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
                       <SelectValue placeholder="Seçiniz" />
                     </SelectTrigger>
                     <SelectContent>
-                      {products
+                      {activeProducts
                         .filter((p) => p.kind !== "SERVICE")
                         .map((p) => (
                           <SelectItem key={p.id} value={p.id}>
@@ -512,6 +514,8 @@ export function ProductsWorkspace({ dbReady, products, priceHistory, movements }
           </Card>
         </TabsContent>
       </Tabs>
+
+      <ProductEditDialog product={editing} onClose={() => setEditing(null)} />
     </div>
   );
 }

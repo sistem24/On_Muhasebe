@@ -19,7 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { MODULE_CATALOG } from "@/lib/rbac";
 
-import { updateHiddenModulesAction, updateTenantProfileAction } from "./actions";
+import { updateAccountingSettingsAction, updateHiddenModulesAction, updateTenantProfileAction } from "./actions";
 
 export interface AuditLogRow {
   id: string;
@@ -42,9 +42,10 @@ interface SettingsViewProps {
     address: string | null;
     baseCurrency: string;
     hiddenModules: string[];
+    invoiceSeries: string;
+    allowNegativeStock: boolean;
   };
   auditLogs: AuditLogRow[];
-  dbReady: boolean;
 }
 
 const ACTION_TONE_MAP: Record<AuditLogRow["action"], { label: string; tone: StatusTone }> = {
@@ -53,7 +54,7 @@ const ACTION_TONE_MAP: Record<AuditLogRow["action"], { label: string; tone: Stat
   DELETE: { label: "Silme", tone: "destructive" },
 };
 
-export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) {
+export function SettingsView({ tenant, auditLogs }: SettingsViewProps) {
   const [isPending, startTransition] = useTransition();
   const [name, setName] = useState(tenant.name);
   const [taxOffice, setTaxOffice] = useState(tenant.taxOffice ?? "");
@@ -65,6 +66,8 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
     tenant.baseCurrency === "USD" || tenant.baseCurrency === "EUR" ? tenant.baseCurrency : "TRY",
   );
   const [hiddenModules, setHiddenModules] = useState<string[]>(tenant.hiddenModules);
+  const [invoiceSeries, setInvoiceSeries] = useState(tenant.invoiceSeries);
+  const [allowNegativeStock, setAllowNegativeStock] = useState(tenant.allowNegativeStock);
   const [importTarget, setImportTarget] = useState<"counterparties" | "products">("counterparties");
   const [csvText, setCsvText] = useState(
     "kod;ad;tur;eposta;telefon\nCR-100;Örnek Firma A.Ş.;CUSTOMER;info@ornek.com;02125550000",
@@ -73,10 +76,6 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
 
   async function handleCsvImport(e: React.FormEvent) {
     e.preventDefault();
-    if (!dbReady) {
-      toast.info("Önizleme modunda CSV aktarımı yapılmaz.");
-      return;
-    }
     setImporting(true);
     try {
       const response = await fetch("/api/import/csv", {
@@ -99,10 +98,6 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
 
   function handleSaveTenant(e: React.FormEvent) {
     e.preventDefault();
-    if (!dbReady) {
-      toast.info("Önizleme modunda değişiklikler veritabanına yazılmaz.");
-      return;
-    }
 
     startTransition(async () => {
       const res = await updateTenantProfileAction({
@@ -122,17 +117,24 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
     });
   }
 
+  function handleSaveAccounting(e: React.FormEvent) {
+    e.preventDefault();
+    startTransition(async () => {
+      const res = await updateAccountingSettingsAction({ invoiceSeries, allowNegativeStock });
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
+      toast.success("Muhasebe ayarları kaydedildi.");
+    });
+  }
+
   function handleToggleModule(moduleId: string, visible: boolean) {
     const next = visible ? hiddenModules.filter((id) => id !== moduleId) : [...new Set([...hiddenModules, moduleId])];
     setHiddenModules(next);
   }
 
   function handleSaveMenu() {
-    if (!dbReady) {
-      toast.info("Önizleme modunda değişiklikler veritabanına yazılmaz.");
-      return;
-    }
-
     startTransition(async () => {
       await updateHiddenModulesAction(hiddenModules);
       toast.success("Menü görünürlüğü kaydedildi.");
@@ -144,9 +146,6 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
       <PageHeader
         title="Firma & Menü Yönetimi"
         description="Firma kimlik bilgilerini, sol menüde gösterilecek modülleri ve sistem işlem geçmişini yönetin."
-        badge={
-          <StatusBadge label={dbReady ? "Canlı Veritabanı" : "Önizleme Modu"} tone={dbReady ? "success" : "warning"} />
-        }
       />
 
       <Tabs defaultValue="company" className="gap-4">
@@ -220,6 +219,53 @@ export function SettingsView({ tenant, auditLogs, dbReady }: SettingsViewProps) 
                   <Button type="submit" disabled={isPending}>
                     {isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
                     Bilgileri Kaydet
+                  </Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card className="mt-4">
+            <CardHeader>
+              <CardTitle>Muhasebe Ayarları</CardTitle>
+              <CardDescription>
+                Kestiğiniz faturaların numara serisi ve stok yetersizken satışa izin verilip verilmeyeceği.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleSaveAccounting} className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-1.5">
+                  <Label htmlFor="tenant-invoice-series">Fatura Serisi</Label>
+                  <Input
+                    id="tenant-invoice-series"
+                    value={invoiceSeries}
+                    maxLength={3}
+                    className="font-mono uppercase"
+                    onChange={(e) => setInvoiceSeries(e.target.value.toUpperCase())}
+                    aria-describedby="tenant-invoice-series-hint"
+                  />
+                  <Typography id="tenant-invoice-series-hint" variant="caption">
+                    Örnek numara: {invoiceSeries.padEnd(3, "_")}
+                    {new Date().getFullYear()}000000001 · 3 karakter, büyük harf ya da rakam.
+                  </Typography>
+                </div>
+                <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
+                  <div className="space-y-1">
+                    <Label htmlFor="tenant-negative-stock">Eksi stoka izin ver</Label>
+                    <Typography variant="caption">
+                      Kapalıyken stokta olmayan ürün satılamaz (önerilen). Açıkken stok eksiye düşebilir.
+                    </Typography>
+                  </div>
+                  <Switch
+                    id="tenant-negative-stock"
+                    checked={allowNegativeStock}
+                    onCheckedChange={setAllowNegativeStock}
+                  />
+                </div>
+                <div className="flex justify-end md:col-span-2">
+                  <Button type="submit" disabled={isPending}>
+                    {isPending ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
+                    Ayarları Kaydet
                   </Button>
                 </div>
               </form>

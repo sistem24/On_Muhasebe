@@ -14,6 +14,11 @@ export const metadata: Metadata = {
 export default async function SettingsPage() {
   const ctx = await requireTenantContext("settings:manage");
 
+  const accounting = await prisma.tenant.findUnique({
+    where: { id: ctx.tenant.id },
+    select: { invoiceSeries: true, allowNegativeStock: true },
+  });
+
   const logs = await prisma.auditLog.findMany({
     where: { tenantId: ctx.tenant.id },
     include: { user: { select: { name: true } } },
@@ -34,5 +39,14 @@ export default async function SettingsPage() {
     }).format(item.createdAt),
   }));
 
-  return <SettingsView dbReady tenant={ctx.tenant} auditLogs={auditLogs} />;
+  return (
+    <SettingsView
+      tenant={{
+        ...ctx.tenant,
+        invoiceSeries: accounting?.invoiceSeries ?? "FTR",
+        allowNegativeStock: accounting?.allowNegativeStock ?? false,
+      }}
+      auditLogs={auditLogs}
+    />
+  );
 }

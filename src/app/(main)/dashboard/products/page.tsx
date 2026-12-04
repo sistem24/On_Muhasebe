@@ -17,7 +17,7 @@ export default async function ProductsPage() {
 
   const tenantId = ctx.tenant.id;
   const [products, priceHistory, movements] = await Promise.all([
-    prisma.product.findMany({ where: { tenantId, isActive: true }, orderBy: { code: "asc" } }),
+    prisma.product.findMany({ where: { tenantId }, orderBy: [{ isActive: "desc" }, { code: "asc" }] }),
     prisma.productPriceHistory.findMany({
       where: { tenantId },
       include: {
@@ -39,7 +39,6 @@ export default async function ProductsPage() {
 
   return (
     <ProductsWorkspace
-      dbReady
       products={products.map((p) => ({
         id: p.id,
         code: p.code,
@@ -51,6 +50,7 @@ export default async function ProductsPage() {
         vatRate: Number(p.vatRate),
         currency: p.currency,
         stockQuantity: Number(p.stockQuantity),
+        isActive: p.isActive,
         criticalLevel: Number(p.criticalLevel),
       }))}
       priceHistory={priceHistory.map((h) => ({

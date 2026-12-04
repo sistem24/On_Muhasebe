@@ -21,6 +21,7 @@ yalnız `onmuhasebe-{yayin,durum,yedek,izle}` betiklerini parolasız çalıştı
 | `yedek.sh` → `onmuhasebe-yedek uretim [--geri-dene]` | Gece yedeği + doğrulama; geçici veritabanına geri yükleme denemesi |
 | `izle.sh` → `onmuhasebe-izle uretim [--durum\|--dene]` | 5 dk'da bir denetim, değişiklikte e-posta |
 | `sertifika.sh <alan> --le-kosullari-kabul` | Geçici HTTP sitesiyle Let's Encrypt sertifikası (kök + www) |
+| `ayar.sh <ANAHTAR> [değer]` | Ortam dosyasına tek anahtar yazar; sırlar (SMTP_PASS vb.) gizli sorulur (root; sudoers'ta yok) |
 | `node-kur.sh` | Uygulamaya özel Node (`.node-version`, SHA-256 doğrulamalı) → `/opt/onmuhasebe-node` |
 | `paket.sh`, `migrate.sh`, `db-roller.sql` | Yayın ve kurulumun parçaları (doğrudan çalıştırılmaz) |
 

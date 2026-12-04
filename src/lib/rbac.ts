@@ -112,6 +112,7 @@ const NAV_ITEM_PERMISSION: Record<string, PermissionCode> = {
   "settings-menu": "settings:manage",
   users: "settings:manage",
   roles: "settings:manage",
+  audit: "settings:manage",
 };
 
 /** Kullanıcının izni olmadığı menü öğeleri: firma düzeyindeki gizli modüllerle birleştirilerek menüden çıkarılır. */

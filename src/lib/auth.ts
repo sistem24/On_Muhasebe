@@ -1,8 +1,10 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 
 import { APP_CONFIG } from "@/config/app-config";
+import { recordAuthEvent } from "@/lib/audit";
 import { isMailConfigured, sendMail } from "@/lib/email/mailer";
 import { renderActionEmail } from "@/lib/email/templates";
 import { env } from "@/lib/env";
@@ -43,6 +45,9 @@ export const auth = betterAuth({
     maxPasswordLength: 128,
     resetPasswordTokenExpiresIn: 60 * 60,
     revokeSessionsOnPasswordReset: true,
+    onPasswordReset: async ({ user }) => {
+      await recordAuthEvent(user.id, "Şifre e-posta bağlantısıyla belirlendi/sıfırlandı");
+    },
     sendResetPassword: async ({ user, url }) => {
       // Davetler de bu akışı kullanır (bkz. inviteUserAction): geri dönüş adresinde `davet=1` bulunur.
       const isInvite = decodeURIComponent(url).includes("davet=1");
@@ -129,8 +134,25 @@ export const auth = betterAuth({
           });
           return user?.isActive === false ? false : undefined;
         },
+        after: async (session) => {
+          await recordAuthEvent(session.userId, "Oturum açıldı");
+        },
       },
     },
+  },
+  hooks: {
+    after: createAuthMiddleware(async (ctx) => {
+      if (ctx.context.returned instanceof Error) return;
+      if (ctx.path === "/change-password" || ctx.path === "/revoke-other-sessions" || ctx.path === "/revoke-sessions") {
+        // Şifre değişiminde diğer oturumlar kapatılıp yeni oturum açılabilir; önce yeni oturuma bakılır.
+        const userId = ctx.context.newSession?.user.id ?? (await getSessionFromCtx(ctx).catch(() => null))?.user.id;
+        if (!userId) return;
+        await recordAuthEvent(
+          userId,
+          ctx.path === "/change-password" ? "Şifre değiştirildi" : "Diğer oturumlar kapatıldı",
+        );
+      }
+    }),
   },
   plugins: [nextCookies()],
 });

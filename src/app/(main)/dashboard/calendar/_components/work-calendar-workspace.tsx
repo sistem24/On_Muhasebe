@@ -93,7 +93,11 @@ export function WorkCalendarWorkspace({ schedule, holidays }: WorkCalendarWorksp
 
   function onDeleteHoliday(id: string) {
     startTransition(async () => {
-      await deleteHolidayAction(id);
+      const res = await deleteHolidayAction(id);
+      if (!res.ok) {
+        toast.error(res.error);
+        return;
+      }
       toast.success("Tatil kaydı silindi.");
     });
   }

@@ -8,6 +8,7 @@ import {
   FileCheck2,
   Forklift,
   Gauge,
+  History,
   LayoutDashboard,
   Lock,
   type LucideIcon,
@@ -188,6 +189,13 @@ export const sidebarItems: NavGroup[] = [
             description: "RBAC modül erişim izinleri",
             url: "/dashboard/roles",
             icon: Lock,
+          },
+          {
+            id: "audit",
+            title: "Denetim Kaydı",
+            description: "Kullanıcı işlemleri ve güvenlik olayları",
+            url: "/dashboard/audit",
+            icon: History,
           },
           {
             id: "profile",

@@ -1,5 +1,5 @@
 import type { AuditAction, Prisma } from "@/generated/prisma/client";
-import { prisma, type ScopedTransactionClient } from "@/lib/prisma";
+import { prisma, prismaUnscoped, type ScopedTransactionClient } from "@/lib/prisma";
 
 export interface AuditLogInput {
   tenantId: string;
@@ -37,4 +37,25 @@ export async function writeAuditLogTx(tx: ScopedTransactionClient, input: AuditL
       payload: input.payload,
     },
   });
+}
+
+/**
+ * Kimlik olayları (oturum açma, şifre değişikliği/sıfırlama) için güvenlik kaydı. Kullanıcının firması yoksa
+ * (kurulum öncesi) kayıt yazılmaz. Kayıt hatası kimlik doğrulama akışını asla bozmaz.
+ */
+export async function recordAuthEvent(userId: string, summary: string): Promise<void> {
+  try {
+    const user = await prismaUnscoped.user.findUnique({ where: { id: userId }, select: { tenantId: true } });
+    if (!user?.tenantId) return;
+    await writeAuditLog({
+      tenantId: user.tenantId,
+      userId,
+      module: "auth",
+      action: "UPDATE",
+      recordId: userId,
+      summary,
+    });
+  } catch (err) {
+    console.error("Kimlik olayı kaydedilemedi:", err);
+  }
 }

@@ -2,6 +2,8 @@
 
 import { useState, useTransition } from "react";
 
+import Link from "next/link";
+
 import { Building2, DatabaseBackup, Download, History, Loader2, Save, SlidersHorizontal, Upload } from "lucide-react";
 import { toast } from "sonner";
 
@@ -331,7 +333,11 @@ export function SettingsView({ tenant, auditLogs }: SettingsViewProps) {
             <CardHeader>
               <CardTitle>Sistem İşlem Geçmişi (Audit Log)</CardTitle>
               <CardDescription>
-                Kullanıcıların modüller üzerinde gerçekleştirdiği oluşturma, güncelleme ve silme kayıtları.
+                Son 50 işlem. Filtreleme ve tüm geçmiş için{" "}
+                <Link href="/dashboard/audit" className="text-primary underline-offset-4 hover:underline">
+                  Denetim Kaydı
+                </Link>{" "}
+                ekranını kullanın.
               </CardDescription>
             </CardHeader>
             <CardContent>

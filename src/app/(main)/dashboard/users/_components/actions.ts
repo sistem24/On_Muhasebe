@@ -80,7 +80,7 @@ export async function resendInviteAction(targetUserId: string) {
   const ctx = await requireTenantContext("settings:manage");
   const target = await prisma.user.findFirst({
     where: { id: targetUserId, tenantId: ctx.tenant.id },
-    select: { email: true, name: true, _count: { select: { accounts: true } } },
+    select: { id: true, email: true, name: true, _count: { select: { accounts: true } } },
   });
   if (!target) {
     return { ok: false as const, error: "Kullanıcı bulunamadı." };
@@ -91,6 +91,14 @@ export async function resendInviteAction(targetUserId: string) {
 
   await auth.api.requestPasswordReset({
     body: { email: target.email, redirectTo: "/auth/v2/reset-password?davet=1" },
+  });
+  await writeAuditLog({
+    tenantId: ctx.tenant.id,
+    userId: ctx.user.id,
+    module: "users",
+    action: AuditAction.UPDATE,
+    recordId: target.id,
+    summary: `Davet yeniden gönderildi: ${target.email}`,
   });
   return { ok: true as const };
 }

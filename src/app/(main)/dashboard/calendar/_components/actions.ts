@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { AuditAction } from "@/generated/prisma/client";
-import { writeAuditLogTx } from "@/lib/audit";
+import { writeAuditLog, writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
 
@@ -98,8 +98,18 @@ export async function createHolidayAction(input: z.infer<typeof holidaySchema>) 
 
 export async function deleteHolidayAction(holidayId: string) {
   const ctx = await requireTenantContext("hr:manage");
+  const holiday = await prisma.holiday.findFirst({ where: { id: holidayId, tenantId: ctx.tenant.id } });
+  if (!holiday) return { ok: false as const, error: "Tatil kaydı bulunamadı." };
   await prisma.holiday.deleteMany({
-    where: { id: holidayId, tenantId: ctx.tenant.id },
+    where: { id: holiday.id, tenantId: ctx.tenant.id },
+  });
+  await writeAuditLog({
+    tenantId: ctx.tenant.id,
+    userId: ctx.user.id,
+    module: "calendar",
+    action: AuditAction.DELETE,
+    recordId: holiday.id,
+    summary: `Tatil silindi: ${holiday.name} (${new Intl.DateTimeFormat("tr-TR").format(holiday.date)})`,
   });
   revalidatePath("/dashboard/calendar");
   return { ok: true as const };

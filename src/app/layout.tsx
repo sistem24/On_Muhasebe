@@ -22,7 +22,7 @@ import "./globals.css";
 export const metadata: Metadata = {
   metadataBase: new URL(APP_CONFIG.url),
   applicationName: SEO.siteName,
-  title: { default: SEO.homeTitle },
+  title: SEO.homeTitle,
   description: SEO.description,
   keywords: [...SEO.keywords],
   authors: [{ name: SEO.siteName, url: absoluteUrl("/") }],

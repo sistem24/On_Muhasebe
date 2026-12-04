@@ -19,6 +19,8 @@ import { writeAuditLogTx } from "@/lib/audit";
 import { prisma } from "@/lib/prisma";
 import { requireTenantContext } from "@/lib/tenant-context";
 
+import { loadStatementEntries } from "./statement-data";
+
 const taxNumberField = z
   .string()
   .trim()
@@ -314,4 +316,18 @@ export async function createReconciliationAction(input: z.infer<typeof reconcili
 
   revalidatePath("/dashboard/crm");
   return { ok: true as const };
+}
+
+/** Seçilen carinin ekstresi (istemci cari değiştirdikçe çağırır). */
+export async function getCounterpartyStatementAction(counterpartyId: string) {
+  const ctx = await requireTenantContext("counterparty:manage");
+  if (typeof counterpartyId !== "string" || counterpartyId.length === 0 || counterpartyId.length > 64) {
+    return { ok: false as const, error: "Geçersiz cari." };
+  }
+  const exists = await prisma.counterparty.findFirst({
+    where: { id: counterpartyId, tenantId: ctx.tenant.id },
+    select: { id: true },
+  });
+  if (!exists) return { ok: false as const, error: "Cari bulunamadı." };
+  return { ok: true as const, entries: await loadStatementEntries(ctx.tenant.id, counterpartyId) };
 }

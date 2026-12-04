@@ -260,6 +260,7 @@ model AuditLog {
   user   User?  @relation(fields: [userId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, module, createdAt])
+  @@index([tenantId, createdAt])
   @@map("audit_logs")
 }
 
@@ -927,6 +928,7 @@ model Invoice {
   /// Kendi kestiğimiz belgeler seri sayacıyla benzersizdir; alınan faturanın numarası karşı tarafa ait olduğundan cari bazında benzersiz.
   @@unique([tenantId, counterpartyId, invoiceNumber])
   @@index([tenantId, type, issueDate])
+  @@index([tenantId, createdAt])
   @@map("invoices")
 }
 

@@ -14,6 +14,9 @@ export const metadata: Metadata = {
   },
 };
 
+/** Liste ekranlarında en yeni kayıtlar; eski belgeler raporlar ve cari ekstresinden izlenir. */
+const LIST_LIMIT = 200;
+
 export default async function LogisticsPage() {
   const ctx = await requireTenantContext("invoice:manage");
 
@@ -33,11 +36,13 @@ export default async function LogisticsPage() {
       where: { tenantId },
       include: { counterparty: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
+      take: LIST_LIMIT,
     }),
     prisma.order.findMany({
       where: { tenantId },
       include: { counterparty: { select: { name: true } } },
       orderBy: { createdAt: "desc" },
+      take: LIST_LIMIT,
     }),
     prisma.waybill.findMany({
       where: { tenantId },
@@ -46,6 +51,7 @@ export default async function LogisticsPage() {
         items: { include: { product: { select: { name: true } } } },
       },
       orderBy: { createdAt: "desc" },
+      take: LIST_LIMIT,
     }),
   ]);
 

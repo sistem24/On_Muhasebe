@@ -21,34 +21,41 @@ export default async function DashboardDefaultPage() {
   const ctx = await requireTenantContext("dashboard:read");
 
   const tenantId = ctx.tenant.id;
-  const [invoices, txs, cash, bank, expenses, products, counterpartyCount, employeeCount] = await Promise.all([
-    prisma.invoice.findMany({ where: { tenantId, status: { not: "CANCELLED" } } }),
-    prisma.financialTransaction.findMany({ where: { tenantId, isReversed: false } }),
-    prisma.cashRegister.findMany({ where: { tenantId, isActive: true } }),
-    prisma.bankAccount.findMany({ where: { tenantId, isActive: true } }),
-    prisma.expense.findMany({ where: { tenantId } }),
-    prisma.product.findMany({ where: { tenantId, isActive: true } }),
-    prisma.counterparty.count({ where: { tenantId, isActive: true } }),
-    prisma.employee.count({ where: { tenantId, isActive: true } }),
-  ]);
+  // Yalnız gereken sütunlar seçilir; hareket ve gider toplamları veritabanında hesaplanır.
+  const [invoices, txTotals, cash, bank, expenseTotals, products, counterpartyCount, employeeCount] = await Promise.all(
+    [
+      prisma.invoice.findMany({
+        where: { tenantId, status: { notIn: ["CANCELLED", "DRAFT"] } },
+        select: { type: true, status: true, issueDate: true, subtotal: true, discountTotal: true, exchangeRate: true },
+      }),
+      prisma.financialTransaction.groupBy({
+        by: ["type"],
+        where: { tenantId, isReversed: false, currency: "TRY", type: { in: ["COLLECTION", "PAYMENT"] } },
+        _sum: { amount: true },
+      }),
+      prisma.cashRegister.findMany({ where: { tenantId, isActive: true, currency: "TRY" }, select: { balance: true } }),
+      prisma.bankAccount.findMany({ where: { tenantId, isActive: true, currency: "TRY" }, select: { balance: true } }),
+      prisma.expense.aggregate({ where: { tenantId, currency: "TRY" }, _sum: { amount: true } }),
+      prisma.product.findMany({
+        where: { tenantId, isActive: true },
+        select: { id: true, code: true, name: true, kind: true, unit: true, stockQuantity: true, criticalLevel: true },
+      }),
+      prisma.counterparty.count({ where: { tenantId, isActive: true } }),
+      prisma.employee.count({ where: { tenantId, isActive: true } }),
+    ],
+  );
 
   // Satış/alış: KDV hariç, TL karşılığı, iadeler düşülmüş. Nakit akışı ve bakiyeler: yalnız TL hesaplar
   // (dövizli kasa/banka ve işlemler kur olmadan TL ile toplanmaz).
   const { netSales, netPurchases } = summarizeInvoices(invoices);
   const totalSales = netSales.toNumber();
   const totalPurchases = netPurchases.toNumber();
-  const sumTry = (rows: { currency: string; amount?: unknown; balance?: unknown }[], field: "amount" | "balance") =>
-    rows.filter((r) => r.currency === "TRY").reduce((acc, r) => acc.plus(dec(String(r[field] ?? 0))), dec(0));
-  const totalCollections = sumTry(
-    txs.filter((t) => t.type === "COLLECTION"),
-    "amount",
-  ).toNumber();
-  const totalPayments = sumTry(
-    txs.filter((t) => t.type === "PAYMENT"),
-    "amount",
-  ).toNumber();
-  const totalCashAndBank = sumTry(cash, "balance").plus(sumTry(bank, "balance")).toNumber();
-  const totalExpenses = sumTry(expenses, "amount").toNumber();
+  const txSum = (type: "COLLECTION" | "PAYMENT") =>
+    dec(String(txTotals.find((t) => t.type === type)?._sum.amount ?? 0)).toNumber();
+  const totalCollections = txSum("COLLECTION");
+  const totalPayments = txSum("PAYMENT");
+  const totalCashAndBank = [...cash, ...bank].reduce((acc, r) => acc.plus(dec(String(r.balance))), dec(0)).toNumber();
+  const totalExpenses = dec(String(expenseTotals._sum.amount ?? 0)).toNumber();
   const series = monthlySeries(invoices, 6);
 
   const criticalProducts = products

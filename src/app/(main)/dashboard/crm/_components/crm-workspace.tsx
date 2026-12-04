@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState, useTransition } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
 import { ChevronDown, ChevronRight, FileCheck2, HandCoins, Loader2, Pencil, Plus, Users } from "lucide-react";
 import { toast } from "sonner";
@@ -20,7 +20,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { buildStatement } from "@/lib/accounting/counterparty-ledger";
 import { localIsoDate } from "@/lib/dates";
 
-import { createCounterpartyAction, createCounterpartySettlementAction, createReconciliationAction } from "./actions";
+import {
+  createCounterpartyAction,
+  createCounterpartySettlementAction,
+  createReconciliationAction,
+  getCounterpartyStatementAction,
+} from "./actions";
 import { AgingCard } from "./aging-card";
 import { CounterpartyEditDialog } from "./counterparty-edit-dialog";
 
@@ -96,7 +101,8 @@ interface CrmWorkspaceProps {
     currency: string;
     remaining: number;
   }>;
-  statements: StatementEntry[];
+  /** İlk açılışta seçili carinin ekstresi; diğer cariler seçildikçe sunucudan yüklenir. */
+  initialStatement: { counterpartyId: string; entries: StatementEntry[] };
   aging: Record<string, AgingView>;
   reconciliations: ReconciliationRow[];
 }
@@ -118,7 +124,7 @@ export function CrmWorkspace({
   cashRegisters,
   bankAccounts,
   openInvoices,
-  statements,
+  initialStatement,
   aging,
   reconciliations,
 }: CrmWorkspaceProps) {
@@ -142,8 +148,32 @@ export function CrmWorkspace({
   const [settleInvoiceId, setSettleInvoiceId] = useState("");
   const [settleDesc, setSettleDesc] = useState("");
 
-  const [selectedStatementCp, setSelectedStatementCp] = useState(counterparties[0]?.id ?? "");
+  const [selectedStatementCp, setSelectedStatementCp] = useState(initialStatement.counterpartyId);
   const [expandedIds, setExpandedIds] = useState<string[]>([]);
+  const [statement, setStatement] = useState(initialStatement);
+  const [statementLoading, setStatementLoading] = useState(false);
+  const [statementError, setStatementError] = useState<string | null>(null);
+
+  const loadStatement = useCallback(async (counterpartyId: string) => {
+    if (!counterpartyId) return;
+    setStatementLoading(true);
+    setStatementError(null);
+    try {
+      const res = await getCounterpartyStatementAction(counterpartyId);
+      if (res.ok) setStatement({ counterpartyId, entries: res.entries });
+      else setStatementError(res.error);
+    } catch {
+      setStatementError("Ekstre yüklenemedi. Bağlantınızı kontrol edip tekrar deneyin.");
+    } finally {
+      setStatementLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (selectedStatementCp && selectedStatementCp !== statement.counterpartyId) {
+      void loadStatement(selectedStatementCp);
+    }
+  }, [selectedStatementCp, statement.counterpartyId, loadStatement]);
 
   const [reconCpId, setReconCpId] = useState(counterparties[0]?.id ?? "");
   const [reconStart, setReconStart] = useState(localIsoDate(new Date(new Date().getFullYear(), 0, 1)));
@@ -154,7 +184,7 @@ export function CrmWorkspace({
 
   const statementCp = counterparties.find((c) => c.id === selectedStatementCp);
   const filteredStatements = useMemo(() => {
-    const list = statements.filter((s) => s.counterpartyId === selectedStatementCp);
+    const list = statement.counterpartyId === selectedStatementCp ? statement.entries : [];
     const byId = new Map(list.map((e) => [e.id, e]));
     return buildStatement(list.map((e) => ({ ...e, date: new Date(e.dateIso) }))).map((row) => ({
       ...row,
@@ -164,7 +194,7 @@ export function CrmWorkspace({
       runningBalance: row.balance.toNumber(),
       items: byId.get(row.id)?.items,
     }));
-  }, [statements, selectedStatementCp]);
+  }, [statement, selectedStatementCp]);
   const statementAging = aging[selectedStatementCp];
 
   const settleCp = counterparties.find((c) => c.id === settleCpId);
@@ -214,6 +244,7 @@ export function CrmWorkspace({
         return;
       }
       toast.success("Tahsilat / ödeme kaydedildi.");
+      if (settleCpId === selectedStatementCp) void loadStatement(settleCpId);
       setSettleAmount("");
       setSettleDesc("");
       setSettleInvoiceId("");
@@ -593,8 +624,23 @@ export function CrmWorkspace({
                     <TableHead className="text-right">Yürüyen Bakiye</TableHead>
                   </TableRow>
                 </TableHeader>
-                <TableBody>
-                  {filteredStatements.map((row) => {
+                <TableBody aria-busy={statementLoading}>
+                  {statementLoading || statementError || filteredStatements.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="py-8 text-center">
+                        {statementLoading ? (
+                          <span className="text-muted-foreground inline-flex items-center gap-2">
+                            <Loader2 className="size-4 animate-spin" /> Ekstre yükleniyor…
+                          </span>
+                        ) : statementError ? (
+                          <span className="text-destructive">{statementError}</span>
+                        ) : (
+                          <span className="text-muted-foreground">Bu cari için hareket bulunmuyor.</span>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  ) : null}
+                  {(statementLoading ? [] : filteredStatements).map((row) => {
                     const hasItems = Boolean(row.items && row.items.length > 0);
                     const expanded = expandedIds.includes(row.id);
                     return (

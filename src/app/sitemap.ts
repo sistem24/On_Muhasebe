@@ -1,32 +1,45 @@
 import type { MetadataRoute } from "next";
 
-import { APP_CONFIG } from "@/config/app-config";
+import { LEGAL_VERSION } from "@/config/legal";
+import { absoluteUrl, SEO } from "@/config/seo";
 
-const PUBLIC_ROUTES = [
-  "/",
-  "/dashboard/default",
-  "/dashboard/executive",
-  "/dashboard/finance",
-  "/dashboard/crm",
-  "/dashboard/products",
-  "/dashboard/logistics",
-  "/dashboard/production",
-  "/dashboard/invoice",
-  "/dashboard/e-documents",
-  "/dashboard/hr",
-  "/dashboard/calendar",
-  "/dashboard/assets",
-  "/dashboard/analytics",
-  "/dashboard/profile",
-  "/dashboard/settings",
-  "/dashboard/users",
-  "/dashboard/roles",
-  "/auth/v2/login",
-  "/auth/v2/register",
-] as const;
+const lastModified = (date: string) => new Date(`${date}T12:00:00+03:00`);
 
+/**
+ * Site haritası yalnızca herkese açık sayfaları içerir.
+ *
+ * Panel (`/dashboard/*`), kimlik doğrulama ve kurulum sayfaları oturum gerektirdiği ve
+ * `noindex` döndüğü için buraya eklenmez. Yeni bir tanıtım/yasal sayfası açıldığında
+ * buraya `path`, `changeFrequency` ve `priority` ile ekleyin.
+ */
 export default function sitemap(): MetadataRoute.Sitemap {
-  return PUBLIC_ROUTES.map((route) => ({
-    url: new URL(route, APP_CONFIG.url).href,
-  }));
+  const ogImage = absoluteUrl(SEO.ogImage.path);
+
+  return [
+    {
+      url: absoluteUrl("/"),
+      lastModified: lastModified(SEO.lastModified),
+      changeFrequency: "weekly",
+      priority: 1,
+      images: [ogImage],
+    },
+    {
+      url: absoluteUrl(SEO.routes.privacy),
+      lastModified: lastModified(LEGAL_VERSION),
+      changeFrequency: "yearly",
+      priority: 0.4,
+    },
+    {
+      url: absoluteUrl(SEO.routes.terms),
+      lastModified: lastModified(LEGAL_VERSION),
+      changeFrequency: "yearly",
+      priority: 0.4,
+    },
+    {
+      url: absoluteUrl(SEO.routes.cookies),
+      lastModified: lastModified(LEGAL_VERSION),
+      changeFrequency: "yearly",
+      priority: 0.3,
+    },
+  ];
 }

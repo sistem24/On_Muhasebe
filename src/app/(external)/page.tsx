@@ -1,57 +1,57 @@
-import Link from "next/link";
+import { SEO } from "@/config/seo";
+import { createPageMetadata } from "@/lib/seo/metadata";
 
-import type { Metadata } from "next";
-
-import { AppLogo } from "@/components/app-logo";
-import { Separator } from "@/components/ui/separator";
-import { APP_CONFIG } from "@/config/app-config";
-
-import { Footer } from "./_components/footer";
-import { Intro } from "./_components/intro";
-import { LandingThemeSwitcher } from "./_components/landing-theme-switcher";
-import { Overview } from "./_components/overview";
-import { Showcase } from "./_components/showcase";
+import { Audience } from "./_components/audience";
+import { Cta } from "./_components/cta";
+import { Faq } from "./_components/faq";
+import { FeatureGrid } from "./_components/feature-grid";
+import { Hero } from "./_components/hero";
+import { LandingJsonLd } from "./_components/landing-json-ld";
+import { ModuleGrid } from "./_components/module-grid";
+import { Pricing } from "./_components/pricing";
+import { Security } from "./_components/security";
+import { SiteFooter } from "./_components/site-footer";
+import { SiteHeader } from "./_components/site-header";
+import { Workflow } from "./_components/workflow";
 import styles from "./landing.module.css";
 
-export const metadata: Metadata = {
-  title: APP_CONFIG.meta.title,
-  description: APP_CONFIG.meta.description,
-  alternates: {
-    canonical: "/",
-  },
-  openGraph: {
-    type: "website",
-    siteName: APP_CONFIG.name,
-    locale: "tr_TR",
-    url: "/",
-    title: APP_CONFIG.meta.title,
-    description: APP_CONFIG.meta.description,
-  },
-};
+export const metadata = createPageMetadata({
+  title: SEO.homeTitle,
+  absoluteTitle: true,
+  description: SEO.description,
+  path: "/",
+  keywords: SEO.keywords,
+});
 
 export default function Home() {
   return (
     <main className={`${styles.landing} bg-background text-foreground min-h-screen`} data-landing-page>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-4 sm:gap-8 sm:p-6 md:p-8">
-        <header className="flex items-start justify-between gap-4 sm:items-center sm:gap-6">
-          <Link
-            className="text-card-title inline-flex items-center gap-2 tracking-tight"
-            href="/"
-            aria-label={APP_CONFIG.name}
-            prefetch={false}
-          >
-            <AppLogo className="size-4 shrink-0" />
-            <span>{APP_CONFIG.name}</span>
-          </Link>
-          <LandingThemeSwitcher />
-        </header>
-        <Intro />
-        <Showcase />
-        <Separator />
-        <Overview />
-        <Separator />
-        <Footer />
+      <a
+        className="text-body bg-background text-foreground sr-only rounded-md px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:ring-2 focus:ring-ring"
+        href="#icerik"
+      >
+        İçeriğe geç
+      </a>
+
+      <SiteHeader />
+
+      <div
+        id="icerik"
+        className="mx-auto flex w-full max-w-6xl flex-col gap-16 px-4 py-10 sm:gap-20 sm:px-6 sm:py-14 lg:gap-24"
+      >
+        <Hero />
+        <FeatureGrid />
+        <ModuleGrid />
+        <Workflow />
+        <Security />
+        <Audience />
+        <Pricing />
+        <Faq />
+        <Cta />
       </div>
+
+      <SiteFooter />
+      <LandingJsonLd />
     </main>
   );
 }
